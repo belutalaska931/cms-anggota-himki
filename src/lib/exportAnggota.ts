@@ -53,6 +53,9 @@ export function exportAnggotaToCsv(rows: Anggota[], dpdName: (id: string) => str
     'Website',
     'Katalog',
     'Status Keanggotaan',
+    'Orientasi Pasar',
+    'Negara Tujuan Ekspor',
+    'Nilai Ekspor USD/Tahun',
     'Logo URL',
   ]
 
@@ -73,6 +76,9 @@ export function exportAnggotaToCsv(rows: Anggota[], dpdName: (id: string) => str
         m.website_url ?? '',
         m.katalog_url ?? '',
         m.status_keanggotaan,
+        m.is_ekspor ? 'Eksportir' : 'Pasar Lokal',
+        m.is_ekspor ? (m.negara_tujuan_ekspor ?? []).join('; ') : '',
+        m.is_ekspor ? String(Number(m.nilai_ekspor_usd ?? 0) || 0) : '0',
         m.logo_url ?? '',
       ]
         .map(escapeCsvCell)

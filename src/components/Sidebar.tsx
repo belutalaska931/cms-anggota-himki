@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { ChevronsLeft, ChevronsRight, LogOut, X } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useUI } from '../context/UIContext'
 import { itemsForRole } from './navItems'
@@ -14,7 +14,7 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
   const { profile } = useAuth()
   if (!profile) return null
   return (
-    <nav className="flex-1 space-y-1 px-3 py-4">
+    <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
       {itemsForRole(profile.role).map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
@@ -24,8 +24,8 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
           className={({ isActive }) =>
             `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
               isActive
-                ? 'bg-gold text-navy-900 shadow'
-                : 'text-navy-100 hover:bg-white/10 hover:text-white'
+                ? 'bg-[#D4A338] font-semibold text-[#08473F] shadow-sm'
+                : 'text-teal-50/85 hover:bg-white/10 hover:text-white'
             } ${collapsed ? 'justify-center' : ''}`
           }
         >
@@ -39,42 +39,49 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
 
 export default function Sidebar({ mobileOpen, onCloseMobile }: Props) {
   const { sidebarCollapsed, toggleSidebar } = useUI()
-  const { signOut } = useAuth()
 
   return (
     <>
-      {/* Desktop */}
+      {/* Desktop: Sticky full-height sidebar */}
       <aside
-        className={`hidden shrink-0 flex-col bg-navy transition-all duration-200 dark:bg-navy-900 lg:flex ${
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col justify-between bg-gradient-to-b from-[#0B5E54] to-[#08473F] transition-all duration-200 dark:from-[#0A2925] dark:to-[#071C19] lg:flex ${
           sidebarCollapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
-        <div className={`flex min-h-[4.5rem] items-center gap-3 border-b border-white/10 px-4 py-2.5 ${sidebarCollapsed ? 'justify-center' : ''}`}>
-          <Logo size={40} />
+        <div
+          className={`flex min-h-[4.5rem] shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5 ${
+            sidebarCollapsed ? 'justify-center' : ''
+          }`}
+        >
+          <Logo size={40} className="!bg-[#F9F6F0]" />
           {!sidebarCollapsed && (
             <div className="min-w-0 leading-tight text-white">
               <div className="text-sm font-bold tracking-wide">HIMKI</div>
-              <div className="mt-0.5 text-[10px] leading-snug text-gold-200/90">
+              <div className="mt-0.5 text-[10px] leading-snug text-[#F7E9C4]/90">
                 Himpunan Industri Mebel dan Kerajinan Indonesia
               </div>
             </div>
           )}
         </div>
+
         <NavList collapsed={sidebarCollapsed} />
-        <div className="space-y-1 border-t border-white/10 p-3">
+
+        <div className="shrink-0 border-t border-white/10 p-3">
           <button
             onClick={toggleSidebar}
-            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-navy-100 hover:bg-white/10 ${sidebarCollapsed ? 'justify-center' : ''}`}
+            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-teal-50/85 transition hover:bg-white/10 hover:text-white ${
+              sidebarCollapsed ? 'justify-center' : ''
+            }`}
             aria-label={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
           >
-            {sidebarCollapsed ? <ChevronsRight className="h-5 w-5" /> : <><ChevronsLeft className="h-5 w-5" /><span>Ciutkan</span></>}
-          </button>
-          <button
-            onClick={() => void signOut()}
-            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-navy-100 hover:bg-white/10 ${sidebarCollapsed ? 'justify-center' : ''}`}
-          >
-            <LogOut className="h-5 w-5" />
-            {!sidebarCollapsed && <span>Keluar</span>}
+            {sidebarCollapsed ? (
+              <ChevronsRight className="h-5 w-5" />
+            ) : (
+              <>
+                <ChevronsLeft className="h-5 w-5" />
+                <span>Ciutkan</span>
+              </>
+            )}
           </button>
         </div>
       </aside>
@@ -83,13 +90,13 @@ export default function Sidebar({ mobileOpen, onCloseMobile }: Props) {
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={onCloseMobile} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col bg-navy dark:bg-navy-900">
-            <div className="flex min-h-[4.5rem] items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
+          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col bg-gradient-to-b from-[#0B5E54] to-[#08473F] dark:from-[#0A2925] dark:to-[#071C19]">
+            <div className="flex min-h-[4.5rem] shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
               <div className="flex min-w-0 items-center gap-3">
-                <Logo size={40} />
+                <Logo size={40} className="!bg-[#F9F6F0]" />
                 <div className="min-w-0 leading-tight text-white">
                   <div className="text-sm font-bold tracking-wide">HIMKI</div>
-                  <div className="mt-0.5 text-[10px] leading-snug text-gold-200/90">
+                  <div className="mt-0.5 text-[10px] leading-snug text-[#F7E9C4]/90">
                     Himpunan Industri Mebel dan Kerajinan Indonesia
                   </div>
                 </div>
@@ -99,15 +106,6 @@ export default function Sidebar({ mobileOpen, onCloseMobile }: Props) {
               </button>
             </div>
             <NavList collapsed={false} onNavigate={onCloseMobile} />
-            <div className="border-t border-white/10 p-3">
-              <button
-                onClick={() => void signOut()}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-navy-100 hover:bg-white/10"
-              >
-                <LogOut className="h-5 w-5" />
-                Keluar
-              </button>
-            </div>
           </aside>
         </div>
       )}

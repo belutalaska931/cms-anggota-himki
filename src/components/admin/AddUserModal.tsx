@@ -106,10 +106,26 @@ export default function AddUserModal({ dpds, onClose, onCreated }: Props) {
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium">Role *</label>
-          <select className="input-base" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-            <option value="admin_dpd">Admin DPD</option>
-            <option value="superadmin_dpp">DPP</option>
+          <select
+            className="input-base"
+            value={role}
+            onChange={(e) => {
+              const next = e.target.value as UserRole
+              setRole(next)
+              if (next !== 'admin_dpd') setDpdId('')
+            }}
+          >
+            <option value="admin_dpd">Admin DPD Wilayah (wajib pilih wilayah DPD)</option>
+            <option value="admin_pusat">Admin Sekretariat DPP (akses semua anggota 18 DPD tanpa manajemen akun)</option>
+            <option value="superadmin_dpp">Superadmin IT (akses penuh sistem &amp; manajemen akun)</option>
           </select>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {role === 'admin_dpd'
+              ? 'Akses khusus mengelola anggota di 1 wilayah DPD yang ditugaskan.'
+              : role === 'admin_pusat'
+                ? 'Cakupan nasional (18 DPD) untuk Dashboard, CRUD Anggota, KTA, dan Export, tanpa akses Manajemen Akun & Audit Log.'
+                : 'Akses penuh seluruh fitur sistem termasuk Manajemen Akun Admin dan Audit Log.'}
+          </p>
         </div>
         {role === 'admin_dpd' && (
           <div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { ChangeEvent, FormEvent, ReactNode } from 'react'
-import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react'
+import type { ChangeEvent, FormEvent, KeyboardEvent, ReactNode } from 'react'
+import { AlertTriangle, CheckCircle2, Globe, Loader2, Plus, X } from 'lucide-react'
 import Modal from '../Modal'
 import { CompanyLogo } from './MemberParts'
 import { supabase } from '../../lib/supabase'
@@ -10,7 +10,7 @@ import { addYears, parseDateOnly, toIsoDate } from '../../lib/kta'
 import type { CompressedLogoResult } from '../../lib/imageCompress'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
-import { BADAN_USAHA, SKALA_USAHA, STATUS_KEANGGOTAAN } from '../../types/anggota'
+import { BADAN_USAHA, NEGARA_EKSPOR_POPULER, SKALA_USAHA, STATUS_KEANGGOTAAN } from '../../types/anggota'
 import type { Anggota, AnggotaInput, BadanUsaha, SkalaUsaha, StatusKeanggotaan } from '../../types/anggota'
 import type { Dpd } from '../../types'
 
@@ -121,6 +121,10 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
     berlaku_sampai: member?.berlaku_sampai?.slice(0, 10) ?? '',
   })
   const [berlakuTouched, setBerlakuTouched] = useState(Boolean(member?.berlaku_sampai))
+  const [isEkspor, setIsEkspor] = useState<boolean>(Boolean(member?.is_ekspor))
+  const [negaraTujuan, setNegaraTujuan] = useState<string[]>(member?.negara_tujuan_ekspor ?? [])
+  const [customNegara, setCustomNegara] = useState('')
+  const [nilaiEksporUsd, setNilaiEksporUsd] = useState<number>(Number(member?.nilai_ekspor_usd ?? 0) || 0)
   const [logoInfo, setLogoInfo] = useState<CompressedLogoResult | null>(null)
   const [compressingLogo, setCompressingLogo] = useState(false)
   const [doc, setDoc] = useState<File | null>(null)
@@ -184,6 +188,37 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
     }
     setDoc(file)
     setErrors((p) => ({ ...p, doc: undefined }))
+  }
+
+  const toggleNegara = (country: string) => {
+    setNegaraTujuan((prev) =>
+      prev.includes(country) ? prev.filter((c) => c !== country) : [...prev, country],
+    )
+  }
+
+  const addCustomNegara = () => {
+    const clean = customNegara.trim()
+    if (!clean) return
+    if (!negaraTujuan.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+      setNegaraTujuan((prev) => [...prev, clean])
+    }
+    setCustomNegara('')
+  }
+
+  const handleNegaraKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      addCustomNegara()
+    }
+  }
+
+  const handleSetEkspor = (val: boolean) => {
+    setIsEkspor(val)
+    if (!val) {
+      setNegaraTujuan([])
+      setCustomNegara('')
+      setNilaiEksporUsd(0)
+    }
   }
 
   const prepare = (src: FormState): FormState => {
@@ -259,6 +294,9 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
         dokumen_legalitas_url: docPath,
         tanggal_terbit_kta: f.tanggal_terbit_kta || null,
         berlaku_sampai: f.berlaku_sampai || null,
+        is_ekspor: isEkspor,
+        negara_tujuan_ekspor: isEkspor ? negaraTujuan : [],
+        nilai_ekspor_usd: isEkspor ? nilaiEksporUsd : 0,
       }
 
       const { error } = member
@@ -422,6 +460,144 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
             }}
           />
         </Field>
+        {/* Bagian Informasi Orientasi Pasar & Ekspor */}
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-[#F7F8F6] p-4 dark:border-[#1F3834] dark:bg-[#0D1917]/70 sm:col-span-2">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#08473F] dark:text-[#2DD4BF]">
+            <Globe className="h-4 w-4" />
+            Informasi Orientasi Pasar &amp; Ekspor
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <label
+              className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm font-medium transition ${
+                !isEkspor
+                  ? 'border-[#0D6E62] bg-white text-[#08473F] shadow-sm dark:border-[#2DD4BF] dark:bg-[#132421] dark:text-[#2DD4BF]'
+                  : 'border-slate-200 bg-white/60 text-slate-600 dark:border-[#1F3834] dark:bg-[#132421]/40 dark:text-slate-300'
+              }`}
+            >
+              <input
+                type="radio"
+                name="orientasi-pasar"
+                checked={!isEkspor}
+                onChange={() => handleSetEkspor(false)}
+                className="accent-[#0D6E62]"
+              />
+              Pasar Lokal (Domestik)
+            </label>
+            <label
+              className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm font-medium transition ${
+                isEkspor
+                  ? 'border-[#0D6E62] bg-white text-[#08473F] shadow-sm dark:border-[#2DD4BF] dark:bg-[#132421] dark:text-[#2DD4BF]'
+                  : 'border-slate-200 bg-white/60 text-slate-600 dark:border-[#1F3834] dark:bg-[#132421]/40 dark:text-slate-300'
+              }`}
+            >
+              <input
+                type="radio"
+                name="orientasi-pasar"
+                checked={isEkspor}
+                onChange={() => handleSetEkspor(true)}
+                className="accent-[#0D6E62]"
+              />
+              Eksportir (Ekspor ke Luar Negeri)
+            </label>
+          </div>
+
+          {isEkspor && (
+            <div className="space-y-4 border-t border-slate-200 pt-3 dark:border-[#1F3834]">
+              {/* Negara Tujuan Ekspor */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Negara Tujuan Ekspor
+                </label>
+
+                {negaraTujuan.length > 0 && (
+                  <div className="mb-2.5 flex flex-wrap gap-1.5">
+                    {negaraTujuan.map((c) => (
+                      <span
+                        key={c}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#0D6E62] px-2.5 py-1 text-xs font-medium text-white dark:bg-[#D4A338] dark:text-[#08473F]"
+                      >
+                        {c}
+                        <button
+                          type="button"
+                          onClick={() => toggleNegara(c)}
+                          aria-label={`Hapus ${c}`}
+                          className="rounded-full p-0.5 hover:bg-black/15"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mb-2.5 flex flex-wrap gap-1.5">
+                  {NEGARA_EKSPOR_POPULER.map((c) => {
+                    const active = negaraTujuan.includes(c)
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => toggleNegara(c)}
+                        className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                          active
+                            ? 'border-[#0D6E62] bg-teal-50 text-[#0D6E62] dark:border-[#2DD4BF] dark:bg-teal-500/20 dark:text-[#2DD4BF]'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-300'
+                        }`}
+                      >
+                        {active ? '✓ ' : '+ '}
+                        {c}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={customNegara}
+                    onChange={(e) => setCustomNegara(e.target.value)}
+                    onKeyDown={handleNegaraKeyDown}
+                    placeholder="Tambah negara lain lalu tekan Enter…"
+                    className="input-base py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={addCustomNegara}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Tambah
+                  </button>
+                </div>
+              </div>
+
+              {/* Nilai Ekspor per Tahun (USD) */}
+              <div>
+                <label htmlFor="nilai-ekspor-usd" className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Rata-rata Nilai Ekspor per Tahun (USD)
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                    USD $
+                  </span>
+                  <input
+                    id="nilai-ekspor-usd"
+                    type="text"
+                    inputMode="numeric"
+                    value={nilaiEksporUsd > 0 ? nilaiEksporUsd.toLocaleString('id-ID') : ''}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '')
+                      setNilaiEksporUsd(digits ? Number(digits) : 0)
+                    }}
+                    placeholder="150.000"
+                    className="input-base pl-16 font-medium"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
         <Field label="Logo Perusahaan (PNG/JPG/WebP, kompres otomatis maks 400×400px)" error={err('logo')}>
           <div className="flex items-center gap-3">
             {member?.logo_url && !logoInfo && <CompanyLogo url={member.logo_url} name={member.nama_perusahaan} />}

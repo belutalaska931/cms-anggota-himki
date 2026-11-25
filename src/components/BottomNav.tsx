@@ -4,7 +4,6 @@ import { itemsForRole } from './navItems'
 
 const shortLabel: Record<string, string> = {
   '/admin-dpd': 'Admin DPD',
-  '/pengaturan': 'Akun',
   '/petunjuk': 'Panduan',
   '/anggota': 'Anggota',
 }
@@ -13,14 +12,14 @@ export default function BottomNav() {
   const { profile } = useAuth()
   if (!profile) return null
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-[#1F3834] dark:bg-[#132421] lg:hidden">
       {itemsForRole(profile.role).map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}
           className={({ isActive }) =>
             `flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${
-              isActive ? 'text-navy dark:text-gold' : 'text-slate-500 dark:text-slate-400'
+              isActive ? 'text-[#0D6E62] dark:text-[#2DD4BF]' : 'text-slate-500 dark:text-slate-400'
             }`
           }
         >

@@ -2,6 +2,22 @@ export const BADAN_USAHA = ['PT', 'CV', 'UD', 'Koperasi', 'Lainnya'] as const
 export const SKALA_USAHA = ['UMKM', 'UKM', 'Menengah', 'PT Besar'] as const
 export const STATUS_KEANGGOTAAN = ['Aktif', 'Non-Aktif', 'Pending Verifikasi'] as const
 
+export const NEGARA_EKSPOR_POPULER = [
+  'Amerika Serikat',
+  'Jepang',
+  'Jerman',
+  'Belanda',
+  'Inggris',
+  'Prancis',
+  'Italia',
+  'Spanyol',
+  'Australia',
+  'Korea Selatan',
+  'Singapura',
+  'Uni Emirat Arab',
+  'Tiongkok',
+] as const
+
 export type BadanUsaha = (typeof BADAN_USAHA)[number]
 export type SkalaUsaha = (typeof SKALA_USAHA)[number]
 export type StatusKeanggotaan = (typeof STATUS_KEANGGOTAAN)[number]
@@ -27,6 +43,9 @@ export interface Anggota {
   updated_at?: string
   tanggal_terbit_kta?: string | null
   berlaku_sampai?: string | null
+  is_ekspor?: boolean | null
+  negara_tujuan_ekspor?: string[] | null
+  nilai_ekspor_usd?: number | null
   dpd?: { id: string; name: string } | null
 }
 

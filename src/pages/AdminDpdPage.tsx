@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
+  Building2,
   Check,
   KeyRound,
   Loader2,
@@ -120,8 +121,8 @@ export default function AdminDpdPage() {
     setDrafts((prev) => {
       const current = prev[p.id] ?? { role: p.role, dpd_id: p.dpd_id }
       const next: DraftAssignment = { ...current, ...patch }
-      // Jika role diubah menjadi superadmin_dpp, kosongkan dpd_id secara default
-      if (patch.role === 'superadmin_dpp') {
+      // Role tingkat nasional (superadmin_dpp / admin_pusat) selalu dpd_id = null
+      if (patch.role && patch.role !== 'admin_dpd') {
         next.dpd_id = null
       }
       return { ...prev, [p.id]: next }
@@ -144,25 +145,26 @@ export default function AdminDpdPage() {
     }
     setSavingId(p.id)
     try {
+      const nextDpdId = draft.role === 'admin_dpd' ? draft.dpd_id : null
       const { error } = await supabase
         .from('profiles')
         .update({
           role: draft.role,
-          dpd_id: draft.role === 'superadmin_dpp' ? null : draft.dpd_id,
+          dpd_id: nextDpdId,
         })
         .eq('id', p.id)
 
       if (error) throw error
 
-      const assignedDpd = draft.dpd_id ? { id: draft.dpd_id, name: dpdMap.get(draft.dpd_id) ?? '' } : null
+      const assignedDpd = nextDpdId ? { id: nextDpdId, name: dpdMap.get(nextDpdId) ?? '' } : null
       setProfiles((list) =>
         list.map((item) =>
           item.id === p.id
             ? {
                 ...item,
                 role: draft.role,
-                dpd_id: draft.role === 'superadmin_dpp' ? null : draft.dpd_id,
-                dpd: draft.role === 'superadmin_dpp' ? null : assignedDpd,
+                dpd_id: nextDpdId,
+                dpd: assignedDpd,
               }
             : item,
         ),
@@ -209,6 +211,7 @@ export default function AdminDpdPage() {
   )
 
   const superadminCount = profiles.filter((p) => p.role === 'superadmin_dpp').length
+  const adminPusatCount = profiles.filter((p) => p.role === 'admin_pusat').length
   const adminDpdCount = profiles.filter((p) => p.role === 'admin_dpd').length
 
   return (
@@ -235,7 +238,7 @@ export default function AdminDpdPage() {
       </div>
 
       {/* Ringkasan Singkat */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="card flex items-center gap-3.5 p-4">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy dark:bg-navy-500/20 dark:text-navy-100">
             <UserCog className="h-5 w-5" />
@@ -250,8 +253,17 @@ export default function AdminDpdPage() {
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">DPP</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">Superadmin IT</div>
             <div className="text-xl font-bold text-slate-900 dark:text-white">{superadminCount}</div>
+          </div>
+        </div>
+        <div className="card flex items-center gap-3.5 p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+            <Building2 className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">Admin Sekretariat DPP</div>
+            <div className="text-xl font-bold text-slate-900 dark:text-white">{adminPusatCount}</div>
           </div>
         </div>
         <div className="card flex items-center gap-3.5 p-4">
@@ -280,10 +292,11 @@ export default function AdminDpdPage() {
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
           aria-label="Filter Role"
-          className="input-base sm:w-52"
+          className="input-base sm:w-56"
         >
           <option value="">Semua Role</option>
-          <option value="superadmin_dpp">DPP</option>
+          <option value="superadmin_dpp">Superadmin IT</option>
+          <option value="admin_pusat">Admin Sekretariat DPP</option>
           <option value="admin_dpd">Admin DPD</option>
         </select>
       </div>
@@ -346,14 +359,15 @@ export default function AdminDpdPage() {
                           disabled={isSelf || saving}
                           title={isSelf ? 'Tidak dapat mengubah role akun sendiri' : undefined}
                           onChange={(e) => updateDraft(p, { role: e.target.value as UserRole })}
-                          className="input-base max-w-[180px] py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60"
+                          className="input-base max-w-[210px] py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          <option value="superadmin_dpp">DPP</option>
+                          <option value="superadmin_dpp">Superadmin IT</option>
+                          <option value="admin_pusat">Admin Sekretariat DPP</option>
                           <option value="admin_dpd">Admin DPD</option>
                         </select>
                       </td>
                       <td className="px-4 py-3">
-                        {draft.role === 'superadmin_dpp' ? (
+                        {draft.role !== 'admin_dpd' ? (
                           <span className="inline-flex items-center rounded-full bg-gold-50 px-2.5 py-1 text-xs font-medium text-gold-700 dark:bg-gold/15 dark:text-gold-200">
                             Semua Wilayah (Nasional)
                           </span>
@@ -444,13 +458,14 @@ export default function AdminDpdPage() {
                         onChange={(e) => updateDraft(p, { role: e.target.value as UserRole })}
                         className="input-base py-2 text-xs disabled:opacity-60"
                       >
-                        <option value="superadmin_dpp">DPP</option>
+                        <option value="superadmin_dpp">Superadmin IT</option>
+                        <option value="admin_pusat">Admin Sekretariat DPP</option>
                         <option value="admin_dpd">Admin DPD</option>
                       </select>
                     </div>
                     <div>
                       <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Penugasan DPD</label>
-                      {draft.role === 'superadmin_dpp' ? (
+                      {draft.role !== 'admin_dpd' ? (
                         <div className="rounded-lg bg-gold-50 px-3 py-2 text-xs font-medium text-gold-700 dark:bg-gold/15 dark:text-gold-200">
                           Semua Wilayah (Nasional)
                         </div>
@@ -553,7 +568,7 @@ export default function AdminDpdPage() {
                 <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold dark:bg-slate-800">
                   Table Editor → profiles
                 </code>{' '}
-                lalu tambahkan baris dengan <code className="font-mono">id</code> = User UID, isi <code className="font-mono">full_name</code>, <code className="font-mono">role</code> (<code className="font-mono">admin_dpd</code> / <code className="font-mono">superadmin_dpp</code>), dan <code className="font-mono">dpd_id</code>.
+                lalu tambahkan baris dengan <code className="font-mono">id</code> = User UID, isi <code className="font-mono">full_name</code>, <code className="font-mono">role</code> (<code className="font-mono">admin_dpd</code> / <code className="font-mono">admin_pusat</code> / <code className="font-mono">superadmin_dpp</code>), dan <code className="font-mono">dpd_id</code> (kosongkan untuk <code className="font-mono">admin_pusat</code> &amp; <code className="font-mono">superadmin_dpp</code>).
               </li>
               <li>
                 Klik tombol <strong>Muat Ulang</strong> di halaman ini untuk memverifikasi atau mengubah penugasan DPD kapan saja. Pengurus baru dapat mengganti password sementaranya melalui menu <strong>Pengaturan Akun</strong>.

@@ -12,27 +12,46 @@ interface UIContextValue {
 
 const UIContext = createContext<UIContextValue | undefined>(undefined)
 
-const THEME_KEY = 'himki-theme'
-const SIDEBAR_KEY = 'himki-sidebar-collapsed'
+// Hanya preferensi antarmuka (UI) yang disimpan di localStorage — tidak ada data sensitif anggota/akun.
+const THEME_KEY = 'himki_cms_theme'
+const PRIVACY_KEY = 'himki_cms_privacy'
+const SIDEBAR_KEY = 'himki_cms_sidebar_collapsed'
+
+function safeGet(key: string, legacyKey?: string): string | null {
+  try {
+    return localStorage.getItem(key) ?? (legacyKey ? localStorage.getItem(legacyKey) : null)
+  } catch {
+    return null
+  }
+}
+
+function safeSet(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    /* Abaikan jika browser memblokir storage */
+  }
+}
 
 export function UIProvider({ children }: { children: ReactNode }) {
-  const [dark, setDark] = useState<boolean>(() => localStorage.getItem(THEME_KEY) === 'dark')
-  const [privacy, setPrivacy] = useState(false)
+  const [dark, setDark] = useState<boolean>(() => safeGet(THEME_KEY, 'himki-theme') === 'dark')
+  const [privacy, setPrivacy] = useState<boolean>(() => safeGet(PRIVACY_KEY) === '1')
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
-    () => localStorage.getItem(SIDEBAR_KEY) === '1',
+    () => safeGet(SIDEBAR_KEY, 'himki-sidebar-collapsed') === '1',
   )
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-    localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light')
+    safeSet(THEME_KEY, dark ? 'dark' : 'light')
   }, [dark])
 
   useEffect(() => {
     document.body.classList.toggle('privacy-on', privacy)
+    safeSet(PRIVACY_KEY, privacy ? '1' : '0')
   }, [privacy])
 
   useEffect(() => {
-    localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed ? '1' : '0')
+    safeSet(SIDEBAR_KEY, sidebarCollapsed ? '1' : '0')
   }, [sidebarCollapsed])
 
   const toggleDark = useCallback(() => setDark((v) => !v), [])

@@ -9,7 +9,7 @@ interface Props {
 
 export function FullScreenLoader() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
+    <div className="flex min-h-screen items-center justify-center bg-[#F7F8F6] dark:bg-[#0D1917]">
       <Loader2 className="h-8 w-8 animate-spin text-gold" />
     </div>
   )

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Award,
@@ -18,12 +18,12 @@ import {
   Upload,
 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
-import { CompanyLogo, SkalaBadge, StatusBadge } from '../components/members/MemberParts'
+import { CompanyLogo, EksporBadge, SkalaBadge, StatusBadge } from '../components/members/MemberParts'
 import MemberFormModal from '../components/members/MemberFormModal'
 import MemberDetailModal from '../components/members/MemberDetailModal'
 import ConfirmModal from '../components/members/ConfirmModal'
-import ImportCsvModal from '../components/members/ImportCsvModal'
-import KtaModal from '../components/members/KtaModal'
+import BulkEditModal from '../components/members/BulkEditModal'
+import BulkDeleteModal from '../components/members/BulkDeleteModal'
 import { supabase } from '../lib/supabase'
 import { exportAnggotaToCsv, exportAnggotaToWixJson } from '../lib/exportAnggota'
 import { formatCompanyName } from '../lib/formatCompany'
@@ -32,10 +32,23 @@ import { useAuth } from '../context/AuthContext'
 import { useUI } from '../context/UIContext'
 import { useToast } from '../context/ToastContext'
 import { BADAN_USAHA, SKALA_USAHA, STATUS_KEANGGOTAAN } from '../types/anggota'
-import type { Anggota, StatusKeanggotaan } from '../types/anggota'
+import type { Anggota } from '../types/anggota'
 import type { Dpd } from '../types'
 
+const ImportCsvModal = lazy(() => import('../components/members/ImportCsvModal'))
+const KtaModal = lazy(() => import('../components/members/KtaModal'))
+
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const
+
+// Kolom minimal untuk tampilan tabel utama (hemat Supabase egress)
+const MEMBER_LIST_COLS =
+  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, nama_pic, telepon_pic, email_utama, status_keanggotaan, is_ekspor, logo_url, created_at'
+const MEMBER_LIST_COLS_FALLBACK =
+  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, nama_pic, telepon_pic, email_utama, status_keanggotaan, logo_url, created_at'
+const MEMBER_EXPORT_COLS =
+  'id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, kota_kabupaten, alamat_lengkap, nama_pic, email_utama, telepon_pic, website_url, katalog_url, status_keanggotaan, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, logo_url'
+const MEMBER_FULL_COLS =
+  'id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, alamat_lengkap, kota_kabupaten, email_utama, telepon_pic, nama_pic, website_url, katalog_url, status_keanggotaan, logo_url, dokumen_legalitas_url, tanggal_terbit_kta, berlaku_sampai, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, created_at'
 
 interface Filters {
   search: string
@@ -43,8 +56,9 @@ interface Filters {
   badan: string
   skala: string
   status: string
+  ekspor: string
 }
-const EMPTY: Filters = { search: '', dpd: '', badan: '', skala: '', status: '' }
+const EMPTY: Filters = { search: '', dpd: '', badan: '', skala: '', status: '', ekspor: '' }
 
 function buildPageNumbers(current: number, totalPages: number): (number | 'ellipsis')[] {
   if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i)
@@ -69,8 +83,9 @@ export default function MembersPage() {
   const [dpds, setDpds] = useState<Dpd[]>([])
   const [filters, setFilters] = useState<Filters>(() => {
     const statusParam = searchParams.get('status') ?? ''
+    const dpdParam = searchParams.get('dpd') ?? ''
     const validStatus = (STATUS_KEANGGOTAAN as readonly string[]).includes(statusParam) ? statusParam : ''
-    return { ...EMPTY, status: validStatus }
+    return { ...EMPTY, status: validStatus, dpd: isAdminDpd ? '' : dpdParam }
   })
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(0)
@@ -84,13 +99,14 @@ export default function MembersPage() {
   const [importOpen, setImportOpen] = useState(false)
   const [detail, setDetail] = useState<Anggota | null>(null)
   const [ktaFor, setKtaFor] = useState<Anggota | null>(null)
+  const [loadingModalId, setLoadingModalId] = useState<string | null>(null)
   const [toDelete, setToDelete] = useState<Anggota | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [exporting, setExporting] = useState<'csv' | 'json' | null>(null)
 
   // Bulk selection & actions
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
-  const [bulkStatus, setBulkStatus] = useState<StatusKeanggotaan>('Aktif')
+  const [bulkEditOpen, setBulkEditOpen] = useState(false)
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false)
 
@@ -133,31 +149,41 @@ export default function MembersPage() {
     const id = ++reqId.current
     setLoading(true)
     setSelectedIds(new Set())
-    let q = supabase.from('anggota').select('*', { count: 'exact' })
-    if (effectiveDpd) q = q.eq('dpd_id', effectiveDpd)
-    if (filters.badan) q = q.eq('badan_usaha', filters.badan)
-    if (filters.skala) q = q.eq('skala_usaha', filters.skala)
-    if (filters.status) q = q.eq('status_keanggotaan', filters.status)
-    if (debouncedSearch) {
-      const s = debouncedSearch.replace(/[,()%*\\]/g, ' ').trim()
-      if (s) {
-        q = q.or(
-          `nama_perusahaan.ilike.%${s}%,nomor_anggota.ilike.%${s}%,kota_kabupaten.ilike.%${s}%,nama_pic.ilike.%${s}%`,
-        )
-      }
-    }
-    void q
-      .order('nama_perusahaan')
-      .range(page * pageSize, page * pageSize + pageSize - 1)
-      .then(({ data, count, error }) => {
-        if (id !== reqId.current) return
-        if (error) toast.error(`Gagal memuat anggota: ${error.message}`)
-        else {
-          setRows((data ?? []) as Anggota[])
-          setTotal(count ?? 0)
+
+    const runQuery = async (cols: string) => {
+      let q = supabase.from('anggota').select(cols, { count: 'exact' })
+      if (effectiveDpd) q = q.eq('dpd_id', effectiveDpd)
+      if (filters.badan) q = q.eq('badan_usaha', filters.badan)
+      if (filters.skala) q = q.eq('skala_usaha', filters.skala)
+      if (filters.status) q = q.eq('status_keanggotaan', filters.status)
+      if (filters.ekspor === 'ekspor') q = q.eq('is_ekspor', true)
+      else if (filters.ekspor === 'lokal') q = q.or('is_ekspor.is.null,is_ekspor.eq.false')
+      if (debouncedSearch) {
+        const s = debouncedSearch.replace(/[,()%*\\]/g, ' ').trim()
+        if (s) {
+          q = q.or(
+            `nama_perusahaan.ilike.%${s}%,nomor_anggota.ilike.%${s}%,kota_kabupaten.ilike.%${s}%,nama_pic.ilike.%${s}%`,
+          )
         }
-        setLoading(false)
-      })
+      }
+      return q
+        .order('nama_perusahaan')
+        .range(page * pageSize, page * pageSize + pageSize - 1)
+    }
+
+    void (async () => {
+      let res = await runQuery(MEMBER_LIST_COLS)
+      if (res.error && res.error.message.toLowerCase().includes('is_ekspor')) {
+        res = await runQuery(MEMBER_LIST_COLS_FALLBACK)
+      }
+      if (id !== reqId.current) return
+      if (res.error) toast.error(`Gagal memuat anggota: ${res.error.message}`)
+      else {
+        setRows((res.data ?? []) as unknown as Anggota[])
+        setTotal(res.count ?? 0)
+      }
+      setLoading(false)
+    })()
   }, [
     profile,
     isAdminDpd,
@@ -166,6 +192,7 @@ export default function MembersPage() {
     filters.badan,
     filters.skala,
     filters.status,
+    filters.ekspor,
     debouncedSearch,
     page,
     pageSize,
@@ -201,15 +228,17 @@ export default function MembersPage() {
 
   const setFilter = (k: keyof Filters, v: string) => {
     setFilters((p) => ({ ...p, [k]: v }))
-    if (k === 'status') {
+    if (k === 'status' || k === 'dpd') {
       const next = new URLSearchParams(searchParams)
-      if (v) next.set('status', v)
-      else next.delete('status')
+      if (v) next.set(k, v)
+      else next.delete(k)
       setSearchParams(next, { replace: true })
     }
     if (k !== 'search') setPage(0)
   }
-  const hasActive = Boolean(filters.search || filters.badan || filters.skala || filters.status || (!isAdminDpd && filters.dpd))
+  const hasActive = Boolean(
+    filters.search || filters.badan || filters.skala || filters.status || filters.ekspor || (!isAdminDpd && filters.dpd),
+  )
   const reset = () => {
     setFilters({ ...EMPTY })
     if (searchParams.size > 0) setSearchParams({}, { replace: true })
@@ -222,11 +251,13 @@ export default function MembersPage() {
     const all: Anggota[] = []
     let from = 0
     while (true) {
-      let q = supabase.from('anggota').select('*')
+      let q = supabase.from('anggota').select(MEMBER_EXPORT_COLS)
       if (effectiveDpd) q = q.eq('dpd_id', effectiveDpd)
       if (filters.badan) q = q.eq('badan_usaha', filters.badan)
       if (filters.skala) q = q.eq('skala_usaha', filters.skala)
       if (filters.status) q = q.eq('status_keanggotaan', filters.status)
+      if (filters.ekspor === 'ekspor') q = q.eq('is_ekspor', true)
+      else if (filters.ekspor === 'lokal') q = q.or('is_ekspor.is.null,is_ekspor.eq.false')
       if (debouncedSearch) {
         const s = debouncedSearch.replace(/[,()%*\\]/g, ' ').trim()
         if (s) {
@@ -237,7 +268,7 @@ export default function MembersPage() {
       }
       const { data, error } = await q.order('nama_perusahaan').range(from, from + batchSize - 1)
       if (error) throw error
-      const batch = (data ?? []) as Anggota[]
+      const batch = (data ?? []) as unknown as Anggota[]
       all.push(...batch)
       if (batch.length < batchSize) break
       from += batchSize
@@ -268,7 +299,30 @@ export default function MembersPage() {
     }
   }
 
-  const cleanupMemberFiles = async (targets: Anggota[]) => {
+  // Muat detail lengkap anggota hanya saat modal Detail / Edit / KTA dibuka
+  const openWithFullRecord = async (m: Anggota, target: 'detail' | 'edit' | 'kta') => {
+    setLoadingModalId(m.id)
+    try {
+      const { data, error } = await supabase
+        .from('anggota')
+        .select(MEMBER_FULL_COLS)
+        .eq('id', m.id)
+        .single()
+      const fullRecord = !error && data ? (data as unknown as Anggota) : m
+      if (target === 'detail') setDetail(fullRecord)
+      else if (target === 'edit') setFormFor(fullRecord)
+      else setKtaFor(fullRecord)
+    } finally {
+      setLoadingModalId(null)
+    }
+  }
+
+  const cleanupFilesByIds = async (ids: string[]) => {
+    const { data } = await supabase
+      .from('anggota')
+      .select('logo_url, dokumen_legalitas_url')
+      .in('id', ids)
+    const targets = (data ?? []) as { logo_url: string | null; dokumen_legalitas_url: string | null }[]
     const docPaths = targets
       .map((m) => m.dokumen_legalitas_url)
       .filter((p): p is string => Boolean(p))
@@ -290,11 +344,11 @@ export default function MembersPage() {
   const confirmDelete = async () => {
     if (!toDelete) return
     setDeleting(true)
+    await cleanupFilesByIds([toDelete.id])
     const { error } = await supabase.from('anggota').delete().eq('id', toDelete.id)
     if (error) {
       toast.error(`Gagal menghapus: ${error.message}`)
     } else {
-      await cleanupMemberFiles([toDelete])
       toast.success(`${formatCompanyName(toDelete.nama_perusahaan, toDelete.badan_usaha)} berhasil dihapus.`)
       if (rows.length === 1 && page > 0) setPage((p) => p - 1)
       reload()
@@ -303,34 +357,15 @@ export default function MembersPage() {
     setToDelete(null)
   }
 
-  const handleBulkStatusUpdate = async () => {
-    const ids = Array.from(selectedIds)
-    if (ids.length === 0) return
-    setBulkBusy(true)
-    const { error } = await supabase
-      .from('anggota')
-      .update({ status_keanggotaan: bulkStatus })
-      .in('id', ids)
-    setBulkBusy(false)
-    if (error) {
-      toast.error(`Gagal mengubah status massal: ${error.message}`)
-      return
-    }
-    toast.success(`Status ${ids.length} anggota berhasil diubah menjadi "${bulkStatus}".`)
-    setSelectedIds(new Set())
-    reload()
-  }
-
   const handleBulkDelete = async () => {
     const ids = Array.from(selectedIds)
     if (ids.length === 0) return
     setBulkBusy(true)
-    const targets = rows.filter((r) => selectedIds.has(r.id))
+    await cleanupFilesByIds(ids)
     const { error } = await supabase.from('anggota').delete().in('id', ids)
     if (error) {
       toast.error(`Gagal menghapus massal: ${error.message}`)
     } else {
-      await cleanupMemberFiles(targets)
       toast.success(`${ids.length} anggota terpilih berhasil dihapus.`)
       if (ids.length >= rows.length && page > 0) setPage((p) => p - 1)
       setSelectedIds(new Set())
@@ -347,14 +382,19 @@ export default function MembersPage() {
   const endItem = Math.min(total, (page + 1) * pageSize)
   const pageNumbers = useMemo(() => buildPageNumbers(page, totalPages), [page, totalPages])
 
-  const Actions = ({ m }: { m: Anggota }) => (
-    <div className="flex items-center gap-1">
-      <button title="Detail" aria-label="Detail" onClick={() => setDetail(m)} className="rounded p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"><Eye className="h-4 w-4" /></button>
-      <button title="Lihat KTA" aria-label="Lihat KTA" onClick={() => setKtaFor(m)} className="rounded p-2 text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-slate-800"><Award className="h-4 w-4" /></button>
-      <button title="Edit" aria-label="Edit" onClick={() => setFormFor(m)} className="rounded p-2 text-navy hover:bg-navy-50 dark:text-gold dark:hover:bg-slate-800"><Pencil className="h-4 w-4" /></button>
-      <button title="Hapus" aria-label="Hapus" onClick={() => setToDelete(m)} className="rounded p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"><Trash2 className="h-4 w-4" /></button>
-    </div>
-  )
+  const Actions = ({ m }: { m: Anggota }) => {
+    const busyRow = loadingModalId === m.id
+    return (
+      <div className="flex items-center gap-1">
+        <button title="Detail" aria-label="Detail" disabled={busyRow} onClick={() => void openWithFullRecord(m, 'detail')} className="rounded p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800">
+          {busyRow ? <Loader2 className="h-4 w-4 animate-spin text-gold" /> : <Eye className="h-4 w-4" />}
+        </button>
+        <button title="Lihat KTA" aria-label="Lihat KTA" disabled={busyRow} onClick={() => void openWithFullRecord(m, 'kta')} className="rounded p-2 text-[#0D6E62] hover:bg-teal-50 disabled:opacity-50 dark:text-[#2DD4BF] dark:hover:bg-[#1F3834]"><Award className="h-4 w-4" /></button>
+        <button title="Edit" aria-label="Edit" disabled={busyRow} onClick={() => void openWithFullRecord(m, 'edit')} className="rounded p-2 text-navy hover:bg-navy-50 disabled:opacity-50 dark:text-gold dark:hover:bg-slate-800"><Pencil className="h-4 w-4" /></button>
+        <button title="Hapus" aria-label="Hapus" disabled={busyRow} onClick={() => setToDelete(m)} className="rounded p-2 text-red-600 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950/40"><Trash2 className="h-4 w-4" /></button>
+      </div>
+    )
+  }
 
   return (
     <div>
@@ -379,15 +419,17 @@ export default function MembersPage() {
             {exporting === 'csv' ? <Loader2 className="h-4 w-4 animate-spin text-gold" /> : <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
             Export CSV / Excel
           </button>
-          <button
-            type="button"
-            onClick={() => void handleExport('json')}
-            disabled={Boolean(exporting) || total === 0 || (isAdminDpd && !lockedDpd)}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            {exporting === 'json' ? <Loader2 className="h-4 w-4 animate-spin text-gold" /> : <FileJson className="h-4 w-4 text-gold-600 dark:text-gold" />}
-            Export JSON Wix CMS
-          </button>
+          {profile?.role === 'superadmin_dpp' && (
+            <button
+              type="button"
+              onClick={() => void handleExport('json')}
+              disabled={Boolean(exporting) || total === 0}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834]"
+            >
+              {exporting === 'json' ? <Loader2 className="h-4 w-4 animate-spin text-gold" /> : <FileJson className="h-4 w-4 text-gold-600 dark:text-gold" />}
+              Export JSON Wix CMS
+            </button>
+          )}
           <button onClick={() => setFormFor('new')} className="btn-primary" disabled={isAdminDpd && !lockedDpd}>
             <Plus className="h-4 w-4" /> Tambah Anggota
           </button>
@@ -410,7 +452,7 @@ export default function MembersPage() {
             className="input-base pl-10"
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="relative">
             <select
               value={lockedDpd || filters.dpd}
@@ -436,6 +478,11 @@ export default function MembersPage() {
             <option value="">Semua Status</option>
             {STATUS_KEANGGOTAAN.map((v) => <option key={v}>{v}</option>)}
           </select>
+          <select value={filters.ekspor} onChange={(e) => setFilter('ekspor', e.target.value)} aria-label="Filter Orientasi Pasar" className="input-base">
+            <option value="">Semua Orientasi</option>
+            <option value="ekspor">Eksportir</option>
+            <option value="lokal">Pasar Lokal</option>
+          </select>
         </div>
         {hasActive && (
           <button onClick={reset} className="inline-flex items-center gap-2 text-sm font-medium text-red-600 hover:underline">
@@ -443,56 +490,6 @@ export default function MembersPage() {
           </button>
         )}
       </div>
-
-      {/* Bulk Action Bar */}
-      {selectedIds.size > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold/50 bg-gold-50/80 px-4 py-3 text-sm dark:border-gold/30 dark:bg-gold/10">
-          <div className="flex items-center gap-2 font-semibold text-navy dark:text-gold-200">
-            <CheckSquare className="h-4 w-4 text-gold-600 dark:text-gold" />
-            <span>{selectedIds.size} anggota terpilih</span>
-            <button
-              type="button"
-              onClick={() => setSelectedIds(new Set())}
-              className="ml-2 text-xs font-medium text-slate-500 underline hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
-            >
-              Batal pilih
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Pilih status massal"
-              value={bulkStatus}
-              onChange={(e) => setBulkStatus(e.target.value as StatusKeanggotaan)}
-              disabled={bulkBusy}
-              className="input-base w-auto py-1.5 text-xs"
-            >
-              {STATUS_KEANGGOTAAN.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={bulkBusy}
-              onClick={() => void handleBulkStatusUpdate()}
-              className="btn-primary px-3 py-1.5 text-xs"
-            >
-              {bulkBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Terapkan Status
-            </button>
-            <button
-              type="button"
-              disabled={bulkBusy}
-              onClick={() => setBulkDeleteConfirm(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Hapus Terpilih
-            </button>
-          </div>
-        </div>
-      )}
 
       <div className="relative">
         {loading && (
@@ -555,7 +552,10 @@ export default function MembersPage() {
                             <CompanyLogo url={m.logo_url} name={displayName} />
                             <div>
                               <div className="font-semibold">{displayName}</div>
-                              <div className="text-xs text-slate-500 dark:text-slate-400">{m.nomor_anggota}</div>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                                <span>{m.nomor_anggota}</span>
+                                <EksporBadge isEkspor={m.is_ekspor} />
+                              </div>
                             </div>
                           </div>
                         </td>
@@ -605,6 +605,7 @@ export default function MembersPage() {
                     <div className="mt-3 flex flex-wrap gap-2">
                       <SkalaBadge value={m.skala_usaha} />
                       <StatusBadge value={m.status_keanggotaan} />
+                      <EksporBadge isEkspor={m.is_ekspor} />
                     </div>
                     <div className="mt-3 text-sm">
                       <div>{m.nama_pic}</div>
@@ -670,8 +671,8 @@ export default function MembersPage() {
                   onClick={() => setPage(item)}
                   className={`min-w-[34px] rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                     item === page
-                      ? 'bg-navy text-white dark:bg-gold dark:text-navy-900'
-                      : 'border border-slate-200 hover:bg-slate-100 dark:border-slate-800 dark:hover:bg-slate-800'
+                      ? 'bg-[#0D6E62] text-white dark:bg-[#D4A338] dark:text-[#08473F]'
+                      : 'border border-slate-200 hover:bg-slate-100 dark:border-[#1F3834] dark:hover:bg-[#1F3834]'
                   }`}
                 >
                   {item + 1}
@@ -707,17 +708,23 @@ export default function MembersPage() {
         />
       )}
       {importOpen && (
-        <ImportCsvModal
-          dpds={dpds}
-          onClose={() => setImportOpen(false)}
-          onImported={() => {
-            setImportOpen(false)
-            reload()
-          }}
-        />
+        <Suspense fallback={null}>
+          <ImportCsvModal
+            dpds={dpds}
+            onClose={() => setImportOpen(false)}
+            onImported={() => {
+              setImportOpen(false)
+              reload()
+            }}
+          />
+        </Suspense>
       )}
       {detail && <MemberDetailModal member={detail} dpdName={dpdName(detail.dpd_id)} onClose={() => setDetail(null)} />}
-      {ktaFor && <KtaModal member={ktaFor} dpdName={dpdName(ktaFor.dpd_id)} onClose={() => setKtaFor(null)} />}
+      {ktaFor && (
+        <Suspense fallback={null}>
+          <KtaModal member={ktaFor} dpdName={dpdName(ktaFor.dpd_id)} onClose={() => setKtaFor(null)} />
+        </Suspense>
+      )}
       {toDelete && (
         <ConfirmModal
           title="Hapus Anggota"
@@ -728,11 +735,66 @@ export default function MembersPage() {
           onClose={() => setToDelete(null)}
         />
       )}
+      {/* Floating Bulk Action Toolbar */}
+      {selectedIds.size > 0 && (
+        <div
+          role="region"
+          aria-label="Aksi massal anggota"
+          className="fixed bottom-20 left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0B5E54] px-4 py-3 text-white shadow-2xl ring-1 ring-white/15 dark:bg-[#08473F] lg:bottom-6"
+        >
+          <div className="flex items-center gap-2.5 text-sm font-semibold">
+            <span className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-full bg-[#D4A338] px-2 text-xs font-bold text-[#08473F]">
+              {selectedIds.size}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CheckSquare className="h-4 w-4 text-[#D4A338]" />
+              anggota terpilih
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setBulkEditOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4A338] px-3.5 py-2 text-xs font-bold text-[#08473F] shadow-sm transition hover:bg-[#E3BC5A]"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit Massal (Bulk Edit)
+            </button>
+            <button
+              type="button"
+              onClick={() => setBulkDeleteConfirm(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Hapus Terpilih
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="rounded-lg px-2.5 py-2 text-xs font-medium text-teal-100 transition hover:bg-white/10 hover:text-white"
+            >
+              Batal Pilihan
+            </button>
+          </div>
+        </div>
+      )}
+
+      {bulkEditOpen && (
+        <BulkEditModal
+          selectedIds={Array.from(selectedIds)}
+          dpds={dpds}
+          onClose={() => setBulkEditOpen(false)}
+          onSaved={() => {
+            setBulkEditOpen(false)
+            setSelectedIds(new Set())
+            reload()
+          }}
+        />
+      )}
       {bulkDeleteConfirm && (
-        <ConfirmModal
-          title="Hapus Massal Anggota"
-          message={`Yakin ingin menghapus ${selectedIds.size} anggota yang terpilih? Semua data dan berkas terkait akan dihapus permanen.`}
-          confirmLabel={`Hapus ${selectedIds.size} Anggota`}
+        <BulkDeleteModal
+          count={selectedIds.size}
           busy={bulkBusy}
           onConfirm={() => void handleBulkDelete()}
           onClose={() => setBulkDeleteConfirm(false)}

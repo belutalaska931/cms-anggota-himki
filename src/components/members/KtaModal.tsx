@@ -13,6 +13,15 @@ interface Props {
   onClose: () => void
 }
 
+function preloadImage(src: string): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve()
+    img.onerror = () => resolve()
+    img.src = src
+  })
+}
+
 export default function KtaModal({ member, dpdName, onClose }: Props) {
   const toast = useToast()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -50,16 +59,24 @@ export default function KtaModal({ member, dpdName, onClose }: Props) {
     if (!captureRef.current) return
     setBusy(true)
     try {
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
+      await preloadImage('/kta-bg.jpg')
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf'),
+      ])
       const canvas = await html2canvas(captureRef.current, {
-        scale: 3,
+        scale: 2, // 1000x707 -> 2000x1414px tajam untuk cetak A5 Landscape
+        width: KTA_WIDTH,
+        height: KTA_HEIGHT,
         backgroundColor: '#F9F6F0',
         useCORS: true,
         logging: false,
       })
       const img = canvas.toDataURL('image/png')
-      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [142, 100] })
-      pdf.addImage(img, 'PNG', 0, 0, 142, 100)
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' })
+      const pageW = pdf.internal.pageSize.getWidth()
+      const pageH = pdf.internal.pageSize.getHeight()
+      pdf.addImage(img, 'PNG', 0, 0, pageW, pageH)
       const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim()
       pdf.save(`KTA-${safe(member.nomor_anggota)}-${safe(member.nama_perusahaan)}.pdf`)
       toast.success('KTA berhasil diunduh sebagai PDF.')
@@ -87,13 +104,20 @@ export default function KtaModal({ member, dpdName, onClose }: Props) {
         </>
       }
     >
-      <div ref={containerRef} className="w-full">
+      <div ref={containerRef} className="flex w-full justify-center">
         <div
           className="overflow-hidden rounded-lg shadow-lg ring-1 ring-slate-200 dark:ring-slate-700"
           style={{ width: KTA_WIDTH * scale, height: KTA_HEIGHT * scale }}
         >
-          <div style={{ width: KTA_WIDTH, height: KTA_HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-            <KtaCard uid="preview" {...cardProps} />
+          <div
+            style={{
+              width: KTA_WIDTH,
+              height: KTA_HEIGHT,
+              transform: `scale(${scale})`,
+              transformOrigin: 'top left',
+            }}
+          >
+            <KtaCard {...cardProps} />
           </div>
         </div>
       </div>
@@ -103,10 +127,10 @@ export default function KtaModal({ member, dpdName, onClose }: Props) {
         </p>
       )}
 
-      {/* Salinan tanpa transform untuk dicapture (resolusi penuh) */}
+      {/* Kanvas asli 1000x707px tanpa transform untuk capture html2canvas */}
       <div aria-hidden style={{ position: 'fixed', left: -10000, top: 0, pointerEvents: 'none' }}>
         <div ref={captureRef} style={{ width: KTA_WIDTH, height: KTA_HEIGHT }}>
-          <KtaCard uid="capture" {...cardProps} />
+          <KtaCard {...cardProps} />
         </div>
       </div>
     </Modal>

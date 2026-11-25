@@ -1,193 +1,306 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { ChevronDown, Lightbulb, ShieldCheck, Upload, UserCog } from 'lucide-react'
+import {
+  Award,
+  BarChart3,
+  Building2,
+  ChevronDown,
+  Layers,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react'
 import PageHeader from '../components/PageHeader'
+import { useAuth } from '../context/AuthContext'
+import { ROLE_LABELS } from '../types'
+import type { UserRole } from '../types'
 
-interface Item {
+interface GuideItem {
   q: string
+  roles?: UserRole[]
+  roleBadge?: string
   a: ReactNode
 }
-interface Tab {
+
+interface GuideTab {
   id: string
   label: string
-  icon: typeof UserCog
-  badge?: string
-  items: Item[]
+  icon: typeof ShieldCheck
+  items: GuideItem[]
 }
 
 const Steps = ({ children }: { children: ReactNode }) => (
   <ol className="list-decimal space-y-1.5 pl-5">{children}</ol>
 )
 
-const tabs: Tab[] = [
-  {
-    id: 'admin-dpd',
-    label: 'Panduan Cepat Admin DPD',
-    icon: UserCog,
-    items: [
-      {
-        q: 'Cara login',
-        a: (
-          <Steps>
-            <li>Buka alamat CMS, lalu masukkan <strong>email</strong> dan <strong>password</strong> dari DPP.</li>
-            <li>Belum ada akun? Tidak ada pendaftaran sendiri — minta dibuatkan DPP.</li>
-            <li>Setelah masuk pertama kali, ganti password sementara di menu <strong>Pengaturan Akun</strong>.</li>
-          </Steps>
-        ),
-      },
-      {
-        q: 'Menambah anggota baru',
-        a: (
-          <Steps>
-            <li>Buka <strong>Data Anggota</strong> lalu klik <strong>Tambah Anggota</strong>.</li>
-            <li>Isi semua kolom bertanda *. DPD otomatis terkunci ke wilayah Anda.</li>
-            <li>Nama perusahaan akan dirapikan otomatis (huruf kapital + awalan PT/CV/UD sesuai pilihan Badan Usaha).</li>
-            <li>Website/katalog cukup ketik <em>namaperusahaan.com</em>; https:// ditambahkan otomatis.</li>
-            <li>Klik <strong>Tambah Anggota</strong>. Status awal sebaiknya <em>Pending Verifikasi</em> sampai DPP memverifikasi.</li>
-          </Steps>
-        ),
-      },
-      {
-        q: 'Upload logo & dokumen legalitas',
-        a: (
-          <ul className="list-disc space-y-1.5 pl-5">
-            <li><strong>Logo</strong>: PNG/JPG/WebP. Ukuran otomatis dikecilkan (maks 400×400 px) sebelum diunggah, jadi tidak perlu diedit dulu.</li>
-            <li><strong>Dokumen NIB/Akta</strong>: format PDF, maksimal <strong>500 KB</strong>. Kalau lebih besar, kompres dulu lewat aplikasi kompres PDF.</li>
-            <li>Dokumen bersifat privat; hanya bisa dibuka lewat tombol detail (tautan aktif 60 detik).</li>
-          </ul>
-        ),
-      },
-      {
-        q: 'Mencetak KTA (PDF)',
-        a: (
-          <Steps>
-            <li>Di tabel anggota, klik ikon <strong>medali (Lihat KTA)</strong> pada baris anggota.</li>
-            <li>Pastikan <strong>Tanggal Terbit KTA</strong> sudah diisi lewat Edit Anggota (masa berlaku otomatis +4 tahun).</li>
-            <li>Cek pratinjau, lalu klik <strong>Download PDF KTA</strong>. File siap cetak.</li>
-          </Steps>
-        ),
-      },
-    ],
-  },
-  {
-    id: 'import',
-    label: 'Panduan Import Data Massal',
-    icon: Upload,
-    items: [
-      {
-        q: 'Langkah import ratusan anggota sekaligus',
-        a: (
-          <Steps>
-            <li>Di <strong>Data Anggota</strong>, klik <strong>Import CSV</strong>.</li>
-            <li>Klik <strong>Download Template CSV</strong>, buka dengan Excel.</li>
-            <li>Isi data mulai baris ke-3 (hapus 2 baris contoh). Jangan ubah nama kolom di baris pertama.</li>
-            <li>Simpan sebagai <strong>CSV</strong> (Excel: <em>Save As → CSV UTF-8</em>). Pemisah koma atau titik koma sama-sama didukung.</li>
-            <li>Upload file di modal import. Sistem mengecek tiap baris dan mencocokkan nama DPD otomatis.</li>
-            <li>Perbaiki baris yang <strong>Error</strong> (lihat tab Error), upload ulang, lalu klik <strong>Import</strong>.</li>
-          </Steps>
-        ),
-      },
-      {
-        q: 'Isian yang benar',
-        a: (
-          <ul className="list-disc space-y-1.5 pl-5">
-            <li><code>badan_usaha</code>: PT, CV, UD, Koperasi, atau Lainnya.</li>
-            <li><code>skala_usaha</code>: UMKM, UKM, Menengah, atau PT Besar.</li>
-            <li><code>status_keanggotaan</code>: Aktif, Non-Aktif, atau Pending Verifikasi.</li>
-            <li><code>dpd</code>: nama DPD sesuai daftar; Admin DPD hanya boleh mengisi wilayahnya sendiri.</li>
-            <li>Mode <strong>Upsert</strong> memperbarui data bila <code>nomor_anggota</code> sudah ada — aman untuk import ulang.</li>
-          </ul>
-        ),
-      },
-    ],
-  },
-  {
-    id: 'superadmin',
-    label: 'Panduan DPP',
-    icon: ShieldCheck,
-    badge: 'Khusus DPP',
-    items: [
-      {
-        q: 'Menambah akun Admin DPD',
-        a: (
-          <Steps>
-            <li>Buka <strong>Manajemen Admin DPD</strong> → klik <strong>Tambah User</strong>.</li>
-            <li>Isi nama, email, password sementara, role, dan (untuk Admin DPD) wilayah DPD.</li>
-            <li>Kirim email &amp; password sementara ke yang bersangkutan, minta segera ganti password.</li>
-          </Steps>
-        ),
-      },
-      {
-        q: 'Reset password & pantau login',
-        a: (
-          <ul className="list-disc space-y-1.5 pl-5">
-            <li>Klik <strong>Reset Password</strong> di baris admin; email berisi tautan reset akan dikirim.</li>
-            <li>Kolom <strong>Terakhir Login</strong> membantu mengecek DPD yang belum pernah aktif.</li>
-            <li>Role dan wilayah DPD bisa diubah langsung di tabel, lalu klik <strong>Simpan</strong>.</li>
-          </ul>
-        ),
-      },
-      {
-        q: 'Verifikasi anggota pending',
-        a: (
-          <Steps>
-            <li>Di Dashboard, klik kartu <strong>Menunggu Verifikasi</strong> — langsung menuju daftar Pending.</li>
-            <li>Buka <strong>Detail</strong> anggota, cek dokumen legalitas.</li>
-            <li>Ubah status ke <em>Aktif</em> lewat Edit, atau centang beberapa anggota dan pakai <strong>Bulk Action → Terapkan Status</strong>.</li>
-          </Steps>
-        ),
-      },
-      {
-        q: 'Export JSON ke website himki.id',
-        a: (
-          <Steps>
-            <li>Atur filter bila perlu (mis. hanya status Aktif).</li>
-            <li>Klik <strong>Export JSON Wix CMS</strong> untuk mengunduh file.</li>
-            <li>Impor file itu ke dataset <code>#MasterAnggotaHIMKIdataset</code> di Wix CMS.</li>
-          </Steps>
-        ),
-      },
-    ],
-  },
-  {
-    id: 'faq',
-    label: 'Tips & FAQ',
-    icon: Lightbulb,
-    items: [
-      {
-        q: 'Kenapa logo otomatis dikompres?',
-        a: 'Supaya kapasitas penyimpanan hemat dan halaman tetap cepat dimuat untuk 1.700+ anggota. Hasil kompres biasanya di bawah 80 KB dengan kualitas tetap tajam.',
-      },
-      {
-        q: 'Bagaimana memakai Privacy Mode saat rapat?',
-        a: 'Klik tombol mata “Privacy Mode” di pojok kanan atas. Email dan nomor telepon PIC akan disamarkan (mis. 0812-XXXX-8899) di tabel dan detail. Klik lagi untuk menampilkan kembali.',
-      },
-      {
-        q: 'Nama perusahaan jadi “PT. …” otomatis, kenapa?',
-        a: 'Itu fitur rapikan nama: huruf kapital, spasi dibersihkan, dan awalan badan usaha disesuaikan dengan pilihan dropdown tanpa dobel “PT PT.”.',
-      },
-      {
-        q: 'Tidak bisa login / akun belum terhubung DPD',
-        a: 'Hubungi DPP untuk reset password atau mengatur wilayah DPD akun Anda.',
-      },
-      {
-        q: 'Tanggal KTA kosong, apakah tetap bisa dicetak?',
-        a: 'Bisa, tetapi tanggalnya memakai tanggal input data. Sebaiknya isi Tanggal Terbit KTA lewat Edit Anggota agar sesuai.',
-      },
-    ],
-  },
-]
+const Bullets = ({ children }: { children: ReactNode }) => (
+  <ul className="list-disc space-y-1.5 pl-5">{children}</ul>
+)
+
+function buildTabs(currentRole?: UserRole): GuideTab[] {
+  const roleHighlight = (role: UserRole) =>
+    currentRole === role
+      ? 'border-[#0D6E62] bg-teal-50/70 dark:border-[#2DD4BF] dark:bg-teal-500/15'
+      : 'border-slate-200 bg-[#F7F8F6] dark:border-[#1F3834] dark:bg-[#0D1917]'
+
+  return [
+    {
+      id: 'roles',
+      label: '1. Hak Akses (3 Peran)',
+      icon: ShieldCheck,
+      items: [
+        {
+          q: 'Perbandingan wewenang Superadmin IT, Admin Sekretariat DPP, dan Admin DPD Wilayah',
+          a: (
+            <div className="grid gap-3 md:grid-cols-3">
+              <div className={`rounded-xl border p-3.5 ${roleHighlight('superadmin_dpp')}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-[#08473F] dark:text-[#2DD4BF]">Superadmin IT</strong>
+                  {currentRole === 'superadmin_dpp' && (
+                    <span className="rounded-full bg-[#D4A338] px-2 py-0.5 text-[10px] font-bold text-[#08473F]">
+                      Peran Anda
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Akses penuh seluruh 18 DPD, Peta Klaster &amp; Grafik Nasional, Manajemen Akun Admin (tambah user, ubah role/DPD, reset password), <strong>Audit Log</strong>, serta <strong>Export JSON Wix CMS</strong> ke <em>himki.id</em>.
+                </p>
+              </div>
+
+              <div className={`rounded-xl border p-3.5 ${roleHighlight('admin_pusat')}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-[#08473F] dark:text-[#2DD4BF]">Admin Sekretariat DPP</strong>
+                  {currentRole === 'admin_pusat' && (
+                    <span className="rounded-full bg-[#D4A338] px-2 py-0.5 text-[10px] font-bold text-[#08473F]">
+                      Peran Anda
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Kelola penuh data anggota seluruh 18 DPD (Dashboard nasional, peta sebaran, tambah/edit/verifikasi, Bulk Edit, Import Upsert/Reset DPD, Export CSV/Excel, dan cetak PDF KTA), <strong>tanpa</strong> akses Manajemen Akun, Audit Log, maupun Export JSON Wix CMS.
+                </p>
+              </div>
+
+              <div className={`rounded-xl border p-3.5 ${roleHighlight('admin_dpd')}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-[#08473F] dark:text-[#2DD4BF]">Admin DPD Wilayah</strong>
+                  {currentRole === 'admin_dpd' && (
+                    <span className="rounded-full bg-[#D4A338] px-2 py-0.5 text-[10px] font-bold text-[#08473F]">
+                      Peran Anda
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Fokus mengelola data anggota, orientasi ekspor, Bulk Edit, Import CSV Upsert, Export CSV/Excel, dan cetak PDF KTA khusus anggota di <strong>wilayah DPD miliknya</strong> (dropdown DPD terkunci otomatis).
+                </p>
+              </div>
+            </div>
+          ),
+        },
+        {
+          q: 'Manajemen akun, Audit Log, & Export JSON Wix CMS',
+          roles: ['superadmin_dpp'],
+          roleBadge: 'Khusus Superadmin IT',
+          a: (
+            <Bullets>
+              <li>
+                <strong>Tambah Akun Baru:</strong> Buka menu <em>Manajemen Admin DPD</em> → klik <strong>Tambah User</strong>. Pilih salah satu dari 3 peran (<em>Admin DPD Wilayah</em>, <em>Admin Sekretariat DPP</em>, atau <em>Superadmin IT</em>).
+              </li>
+              <li>
+                <strong>Reset Password &amp; Audit Log:</strong> Klik <strong>Reset Password</strong> pada baris admin untuk mengirim tautan reset via email, dan pantau 50 aktivitas INSERT/UPDATE/DELETE terbaru pada panel <strong>Riwayat Aktivitas (Audit Log)</strong>.
+              </li>
+              <li>
+                <strong>Sinkronisasi himki.id:</strong> Di halaman <em>Data Anggota</em>, gunakan tombol <strong>Export JSON Wix CMS</strong> untuk mengunduh format khusus dataset <code>#MasterAnggotaHIMKIdataset</code>.
+              </li>
+            </Bullets>
+          ),
+        },
+      ],
+    },
+    {
+      id: 'dashboard',
+      label: '2. Dashboard & Peta 18 DPD',
+      icon: BarChart3,
+      items: [
+        {
+          q: 'Membaca 4 Kartu KPI & Verifikasi Cepat',
+          a: (
+            <Bullets>
+              <li><strong>Total Anggota Terdaftar</strong> &amp; <strong>Total Anggota Aktif</strong> otomatis menyesuaikan cakupan peran Anda (Nasional 18 DPD untuk Pusat, atau Wilayah untuk Admin DPD).</li>
+              <li><strong>Komposisi UMKM &amp; UKM</strong> menampilkan total gabungan serta rincian masing-masing skala usaha.</li>
+              <li><strong>Menunggu Verifikasi</strong> menampilkan jumlah anggota berstatus <em>Pending Verifikasi</em>. Klik kartu tersebut untuk langsung membuka halaman Data Anggota yang sudah terfilter Pending.</li>
+            </Bullets>
+          ),
+        },
+        {
+          q: 'Menggunakan Peta Klaster 18 DPD & Zoom Pulau Jawa',
+          roles: ['superadmin_dpp', 'admin_pusat'],
+          roleBadge: 'Khusus Pusat (DPP & Superadmin IT)',
+          a: (
+            <Steps>
+              <li>Gunakan tombol <strong>Tampilan Klaster Nasional</strong> untuk melihat sebaran seluruh 18 DPD dari Aceh hingga Sulawesi Tengah, atau klik <strong>Zoom Pulau Jawa (11 DPD)</strong> agar 11 klaster DPD di Jawa terlihat lega dan mudah diklik.</li>
+              <li>Klik pin wilayah atau kotak label klaster DPD manapun — pin akan berdenyut warna emas, batang DPD yang sama pada <strong>Diagram Batang Vertikal</strong> di bawah peta ikut tersorot, dan <strong>Panel Ringkasan</strong> di kanan langsung menampilkan total anggota, status Aktif/Pending, proporsi Skala Usaha, dan Badan Usaha.</li>
+              <li>Klik tombol <strong>Lihat Daftar Anggota →</strong> di panel ringkasan untuk langsung melompat ke tabel Data Anggota terfilter DPD tersebut, atau klik <strong>Reset ke Nasional</strong> untuk kembali ke angka nasional.</li>
+            </Steps>
+          ),
+        },
+        {
+          q: 'Membaca Grafik Orientasi Pasar (Eksportir vs Lokal) & Tabel Eksportir',
+          a: (
+            <Bullets>
+              <li>Tiga grafik donat menampilkan <strong>Proporsi Skala Usaha</strong>, <strong>Proporsi Badan Usaha</strong>, dan <strong>Proporsi Orientasi Pasar (Eksportir vs Pasar Lokal)</strong> lengkap dengan <strong>Total Akumulasi Ekspor/Tahun (USD)</strong>.</li>
+              <li>Untuk pengguna Pusat, ketiga grafik donat dan tabel <strong>Rincian Anggota Eksportir</strong> di bagian bawah otomatis mengikuti pin DPD yang sedang dipilih di peta (atau Nasional bila tidak ada yang dipilih).</li>
+              <li>Tabel <strong>Rincian Anggota Eksportir</strong> diurutkan dari nilai ekspor terbesar lengkap dengan daftar badge negara tujuan ekspor.</li>
+            </Bullets>
+          ),
+        },
+      ],
+    },
+    {
+      id: 'members',
+      label: '3. Data Anggota & Ekspor',
+      icon: Building2,
+      items: [
+        {
+          q: 'Menambah/mengedit anggota & aturan Smart Auto-Format',
+          a: (
+            <Steps>
+              <li>Buka menu <strong>Data Anggota</strong> → klik <strong>Tambah Anggota</strong> (atau ikon pensil di baris anggota untuk mengedit).</li>
+              <li><strong>Smart Auto-Format Nama Perusahaan:</strong> Saat kolom nama selesai diisi, sistem otomatis mengubah ke <code>UPPERCASE</code>, merapikan spasi, dan menyesuaikan awalan <code>PT.</code>, <code>CV.</code>, <code>UD.</code>, atau <code>KOPERASI</code> sesuai pilihan Badan Usaha tanpa terjadi dobel (<code>PT PT.</code>).</li>
+              <li><strong>Smart Auto-Format Website &amp; Katalog:</strong> Cukup ketik nama domain seperti <code>kolonitimur.co.id</code>; awalan <code>https://</code> ditambahkan otomatis.</li>
+              <li><strong>Kompresi Logo &amp; Batas PDF:</strong> Logo (PNG/JPG/WebP) otomatis dikompres di browser menjadi maks <code>400×400px</code> (&lt; 80 KB). Dokumen legalitas NIB/Akta (PDF) dibatasi maksimal <strong>500 KB</strong> untuk menghemat kapasitas penyimpanan.</li>
+            </Steps>
+          ),
+        },
+        {
+          q: 'Mengisi Data Orientasi Pasar & Ekspor (Negara Tujuan & Nilai USD)',
+          a: (
+            <Steps>
+              <li>Pada form Tambah/Edit Anggota, gulir ke kotak <strong>Informasi Orientasi Pasar &amp; Ekspor</strong>.</li>
+              <li>Pilih <strong>Pasar Lokal (Domestik)</strong> atau <strong>Eksportir (Ekspor ke Luar Negeri)</strong>.</li>
+              <li>Jika memilih <strong>Eksportir</strong>, klik pilihan cepat <em>tag chips</em> 13 negara tujuan utama (Amerika Serikat, Jepang, Jerman, Belanda, dst.) atau ketik nama negara lain lalu tekan <strong>Enter</strong>.</li>
+              <li>Isi <strong>Rata-rata Nilai Ekspor per Tahun (USD)</strong> — angka otomatis terformat ribuan (contoh: <code>USD $150.000</code>). Jika diubah kembali ke <em>Pasar Lokal</em>, daftar negara &amp; nilai ekspor otomatis direset.</li>
+              <li>Di tabel Data Anggota, gunakan dropdown <strong>Semua Orientasi</strong> untuk menyaring khusus anggota <em>Eksportir</em> atau <em>Pasar Lokal</em>.</li>
+            </Steps>
+          ),
+        },
+      ],
+    },
+    {
+      id: 'bulk',
+      label: '4. Bulk Edit & Import CSV',
+      icon: Layers,
+      items: [
+        {
+          q: 'Menggunakan Floating Bulk Edit & Hapus Massal',
+          a: (
+            <Steps>
+              <li>Pada tabel <strong>Data Anggota</strong>, centang kotak di sebelah kiri satu atau beberapa perusahaan (atau centang kotak di header tabel untuk memilih seluruh baris di halaman tersebut).</li>
+              <li>Bilah melayang berwarna <strong>HIMKI Deep Teal</strong> akan muncul di bagian bawah layar.</li>
+              <li>Klik <strong>Edit Massal (Bulk Edit)</strong>, lalu centang hanya kolom yang ingin diubah seragam (<em>Status Keanggotaan</em>, <em>Skala Usaha</em>, <em>Wilayah DPD</em> khusus Pusat, atau <em>Masa Berlaku KTA</em>).</li>
+              <li>Untuk penghapusan massal, klik <strong>Hapus Terpilih</strong> dan ketik kata konfirmasi <code>HAPUS</code> agar tidak terjadi penghapusan tidak sengaja.</li>
+            </Steps>
+          ),
+        },
+        {
+          q: 'Import & Edit Massal via Excel / CSV (Mode Upsert)',
+          a: (
+            <Steps>
+              <li>Klik tombol <strong>Import CSV</strong> → klik <strong>Download Template CSV</strong> agar urutan kolom (termasuk <code>is_ekspor</code>, <code>negara_tujuan_ekspor</code>, dan <code>nilai_ekspor_usd</code>) sesuai skema.</li>
+              <li>Isi data di Excel (pisahkan beberapa negara ekspor dengan titik koma <code>;</code>), lalu simpan sebagai <strong>CSV UTF-8</strong>.</li>
+              <li>Pada mode default <strong>Mode 1: Tambah &amp; Perbarui (Upsert)</strong>, sistem otomatis memeriksa database dan memberi badge <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-700">Data Baru</span> atau <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">Update Data Lama</span> berdasarkan <code>nomor_anggota</code> sebelum disimpan.</li>
+            </Steps>
+          ),
+        },
+        {
+          q: 'Mode 2: Reset & Ganti Total Satu DPD (Wipe & Replace)',
+          roles: ['superadmin_dpp', 'admin_pusat'],
+          roleBadge: 'Khusus Pusat (DPP & Superadmin IT)',
+          a: (
+            <Steps>
+              <li>Gunakan mode ini hanya bila ingin mengganti seluruh daftar anggota lama pada 1 wilayah DPD dengan file rekonsiliasi CSV terbaru.</li>
+              <li>Pilih <strong>Mode 2: Reset &amp; Ganti Total Satu DPD</strong> di bagian atas modal Import CSV, lalu pilih <strong>Wilayah DPD tujuan</strong>.</li>
+              <li>Unggah CSV, periksa pratinjau validasi, lalu ketik kata konfirmasi <code>GANTI DATA</code> untuk mengaktifkan tombol eksekusi merah.</li>
+            </Steps>
+          ),
+        },
+      ],
+    },
+    {
+      id: 'kta-privacy',
+      label: '5. KTA Digital, Privasi & Profil',
+      icon: Award,
+      items: [
+        {
+          q: 'Mencetak Kartu Tanda Anggota (KTA) Digital PDF',
+          a: (
+            <Steps>
+              <li>Pastikan <strong>Tanggal Terbit KTA</strong> sudah diisi melalui Edit Anggota (tanggal <em>Berlaku Sampai</em> otomatis terisi +4 tahun).</li>
+              <li>Pada baris anggota di tabel, klik ikon medali berwarna hijau toska (<strong>Lihat KTA</strong>).</li>
+              <li>Periksa pratinjau kartu resmi HIMKI, lalu klik <strong>Download PDF KTA</strong> untuk mengunduh file PDF Landscape resolusi tinggi siap cetak.</li>
+            </Steps>
+          ),
+        },
+        {
+          q: 'Menggunakan Privacy Mode saat Presentasi / Share Screen',
+          a: (
+            <Bullets>
+              <li>Klik tombol ikon mata <strong>Privacy Mode</strong> di Topbar kanan atas sebelum membagikan layar saat rapat.</li>
+              <li>Email perusahaan dan nomor telepon PIC akan otomatis disensor sebagian (contoh: <code>0812-XXXX-8899</code>) di tabel maupun modal detail.</li>
+              <li>Status <strong>Privacy Mode</strong>, <strong>Dark Mode</strong>, dan posisi <strong>Sidebar Ciutkan</strong> tersimpan otomatis di browser Anda sehingga tidak ter-reset saat halaman dimuat ulang.</li>
+            </Bullets>
+          ),
+        },
+        {
+          q: 'Mengganti Foto Profil, Nama Lengkap, & Kata Sandi',
+          a: (
+            <Steps>
+              <li>Klik blok nama/avatar Anda di pojok kanan atas Topbar untuk membuka menu profil.</li>
+              <li>Pilih <strong>Profil Saya</strong> untuk mengganti foto profil (otomatis dipotong kotak <code>256×256px</code> dan dikompres &lt; 40 KB) atau mengubah <strong>Nama Lengkap</strong>.</li>
+              <li>Pilih <strong>Pengaturan</strong> untuk mengganti kata sandi baru (minimal 8 karakter).</li>
+              <li>Pilih <strong>Keluar</strong> untuk mengakhiri sesi dengan aman.</li>
+            </Steps>
+          ),
+        },
+      ],
+    },
+  ]
+}
 
 export default function HelpPage() {
+  const { profile } = useAuth()
+  const tabs = buildTabs(profile?.role)
   const [active, setActive] = useState(tabs[0].id)
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(`${tabs[0].id}:${tabs[0].items[0].q}`)
+
   const tab = tabs.find((t) => t.id === active) ?? tabs[0]
+  const currentRoleLabel = profile ? ROLE_LABELS[profile.role] : ''
 
   return (
-    <div className="max-w-4xl">
-      <PageHeader title="Petunjuk Penggunaan" subtitle="Panduan singkat untuk pengurus DPP dan admin 18 DPD." />
+    <div className="max-w-4xl space-y-5">
+      <PageHeader
+        title="Petunjuk Penggunaan"
+        subtitle="Panduan operasional lengkap CMS Database Anggota HIMKI untuk Superadmin IT, Admin Sekretariat DPP, dan Admin 18 DPD."
+      />
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      {/* Sorotan Peran Aktif User */}
+      {profile && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 border-[#0D6E62]/30 bg-teal-50/60 px-4 py-3 text-xs dark:border-[#2DD4BF]/30 dark:bg-teal-500/10">
+          <div className="flex items-center gap-2.5 text-[#08473F] dark:text-[#2DD4BF]">
+            <Sparkles className="h-4 w-4 shrink-0 text-[#D4A338]" />
+            <span>
+              Anda login sebagai <strong>{currentRoleLabel}</strong>
+              {profile.role === 'admin_dpd' && profile.dpd?.name ? ` (${profile.dpd.name})` : ''}. Panduan bertanda{' '}
+              <span className="rounded-full bg-[#D4A338] px-2 py-0.5 text-[10px] font-bold text-[#08473F]">
+                Sesuai Peran Anda
+              </span>{' '}
+              relevan langsung dengan hak akses Anda.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Navigasi Tab */}
+      <div className="flex flex-wrap gap-2">
         {tabs.map((t) => {
           const Icon = t.icon
           const on = t.id === active
@@ -197,44 +310,57 @@ export default function HelpPage() {
               type="button"
               onClick={() => {
                 setActive(t.id)
-                setOpen(null)
+                setOpen(`${t.id}:${t.items[0].q}`)
               }}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                 on
-                  ? 'bg-navy text-white dark:bg-gold dark:text-navy-900'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                  ? 'bg-[#0D6E62] text-white shadow-sm dark:bg-[#D4A338] dark:text-[#08473F]'
+                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-300 dark:hover:bg-[#1F3834]'
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-4 w-4 shrink-0" />
               {t.label}
             </button>
           )
         })}
       </div>
 
-      {tab.badge && (
-        <p className="mb-3 inline-block rounded-full bg-gold-100 px-3 py-1 text-xs font-semibold text-gold-700 dark:bg-gold/20 dark:text-gold-200">
-          {tab.badge}
-        </p>
-      )}
-
+      {/* Daftar Accordion */}
       <div className="space-y-3">
         {tab.items.map((item) => {
           const key = `${tab.id}:${item.q}`
           const isOpen = open === key
+          const matchesUserRole = Boolean(
+            profile && item.roles && item.roles.includes(profile.role),
+          )
           return (
             <div key={key} className="card overflow-hidden">
               <button
                 type="button"
                 onClick={() => setOpen(isOpen ? null : key)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left text-sm font-semibold hover:bg-slate-50 dark:hover:bg-[#1F3834]/50"
               >
-                {item.q}
-                <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>{item.q}</span>
+                  {item.roleBadge && (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                        matchesUserRole
+                          ? 'bg-[#D4A338] text-[#08473F]'
+                          : 'bg-slate-100 text-slate-600 dark:bg-[#0D1917] dark:text-slate-400'
+                      }`}
+                    >
+                      {matchesUserRole ? `Sesuai Peran Anda · ${item.roleBadge}` : item.roleBadge}
+                    </span>
+                  )}
+                </div>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                />
               </button>
               {isOpen && (
-                <div className="border-t border-slate-100 px-5 py-4 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:text-slate-300">
+                <div className="border-t border-slate-100 px-5 py-4 text-sm leading-relaxed text-slate-700 dark:border-[#1F3834] dark:text-slate-300">
                   {item.a}
                 </div>
               )}

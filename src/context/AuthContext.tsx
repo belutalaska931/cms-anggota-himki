@@ -12,16 +12,26 @@ interface AuthContextValue {
   profileError: string | null
   signIn: (email: string, password: string) => Promise<string | null>
   signOut: () => Promise<void>
+  updateLocalProfile: (patch: Partial<Profile>) => void
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
 async function fetchProfile(userId: string): Promise<{ profile: Profile | null; error: string | null }> {
-  const { data, error } = await supabase
+  const full = await supabase
     .from('profiles')
-    .select('id, full_name, role, dpd_id, dpd:dpd_id ( id, name )')
+    .select('id, full_name, role, dpd_id, avatar_url, dpd:dpd_id ( id, name )')
     .eq('id', userId)
     .single()
+
+  const { data, error } = !full.error
+    ? full
+    : await supabase
+        .from('profiles')
+        .select('id, full_name, role, dpd_id, dpd:dpd_id ( id, name )')
+        .eq('id', userId)
+        .single()
+
   if (error || !data) {
     return { profile: null, error: error?.message ?? 'Profil pengguna tidak ditemukan.' }
   }
@@ -105,9 +115,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null)
   }, [])
 
+  const updateLocalProfile = useCallback((patch: Partial<Profile>) => {
+    setProfile((prev) => (prev ? { ...prev, ...patch } : prev))
+  }, [])
+
   const value = useMemo<AuthContextValue>(
-    () => ({ session, user: session?.user ?? null, profile, loading, profileError, signIn, signOut }),
-    [session, profile, loading, profileError, signIn, signOut],
+    () => ({
+      session,
+      user: session?.user ?? null,
+      profile,
+      loading,
+      profileError,
+      signIn,
+      signOut,
+      updateLocalProfile,
+    }),
+    [session, profile, loading, profileError, signIn, signOut, updateLocalProfile],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

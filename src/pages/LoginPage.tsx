@@ -37,7 +37,7 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       {/* Panel Kiri: Visual Branding Eksekutif */}
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0F2C59] via-[#0E3F5E] to-[#0D6E62] p-12 text-white lg:flex">
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0B5E54] via-[#095249] to-[#08473F] p-12 text-white lg:flex">
         {/* Aksen tekstur halus & glow modern */}
         <svg
           aria-hidden
@@ -57,7 +57,7 @@ export default function LoginPage() {
 
         {/* Tengah Atas: Logo + Judul HIMKI + Sub-judul */}
         <div className="relative flex flex-1 flex-col items-center justify-center text-center">
-          <Logo size={92} className="rounded-2xl p-2 shadow-xl ring-4 ring-white/15" />
+          <Logo size={92} className="!bg-[#F9F6F0] rounded-2xl p-2 shadow-xl ring-4 ring-white/15" />
           <h1 className="mt-6 text-4xl font-extrabold tracking-[0.22em] text-white">HIMKI</h1>
           <p className="mt-2 text-sm font-medium text-gold-200">
             Himpunan Industri Mebel dan Kerajinan Indonesia
@@ -77,10 +77,10 @@ export default function LoginPage() {
       </div>
 
       {/* Panel Kanan: Form Login */}
-      <div className="flex items-center justify-center bg-white px-6 py-10 dark:bg-slate-950 sm:px-12">
+      <div className="flex items-center justify-center bg-[#F7F8F6] px-6 py-10 dark:bg-[#0D1917] sm:px-12">
         <div className="w-full max-w-md">
           <div className="mb-6">
-            <Logo size={56} className="rounded-2xl p-1.5 shadow-md ring-1 ring-slate-200 dark:ring-slate-700" />
+            <Logo size={56} className="!bg-[#F9F6F0] rounded-2xl p-1.5 shadow-md ring-1 ring-slate-200 dark:ring-[#1F3834]" />
           </div>
 
           <h2 className="text-2xl font-extrabold leading-snug tracking-tight text-navy dark:text-white sm:text-3xl">
@@ -151,7 +151,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0F2C59] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-600 focus:outline-none focus:ring-2 focus:ring-gold/60 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0D6E62] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#095249] focus:outline-none focus:ring-2 focus:ring-[#D4A338]/60 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#D4A338] dark:text-[#08473F] dark:hover:bg-[#E3BC5A]"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {submitting ? 'Memproses…' : 'Masuk'}

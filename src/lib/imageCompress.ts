@@ -82,6 +82,52 @@ export async function compressLogoImage(
   }
 }
 
+/**
+ * Mengompres foto profil menjadi kotak 256x256px (center-crop, kualitas 0.85, output WebP/JPEG < 40 KB).
+ */
+export async function compressAvatarImage(
+  file: File,
+  size = 256,
+  quality = 0.85,
+): Promise<CompressedLogoResult> {
+  const img = await loadImage(file)
+  const srcW = img.naturalWidth || img.width
+  const srcH = img.naturalHeight || img.height
+  const side = Math.min(srcW, srcH)
+  const sx = Math.floor((srcW - side) / 2)
+  const sy = Math.floor((srcH - side) / 2)
+
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas tidak didukung oleh browser ini.')
+
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size)
+
+  let mime = 'image/webp'
+  let ext = 'webp'
+  let blob = await canvasToBlob(canvas, mime, quality)
+
+  if (!blob || blob.type !== 'image/webp') {
+    mime = 'image/jpeg'
+    ext = 'jpg'
+    blob = await canvasToBlob(canvas, mime, quality)
+  }
+  if (!blob) throw new Error('Gagal mengompres foto profil.')
+
+  const compressedFile = new File([blob], `avatar.${ext}`, { type: mime })
+  return {
+    file: compressedFile,
+    originalSize: file.size,
+    compressedSize: compressedFile.size,
+    width: size,
+    height: size,
+  }
+}
+
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`

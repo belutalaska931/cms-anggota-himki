@@ -34,3 +34,20 @@ export const SkalaBadge = ({ value }: { value: SkalaUsaha }) => (
 export const StatusBadge = ({ value }: { value: StatusKeanggotaan }) => (
   <span className={`${base} ${statusStyle[value] ?? ''}`}>{value}</span>
 )
+
+export const EksporBadge = ({ isEkspor }: { isEkspor?: boolean | null }) =>
+  isEkspor ? (
+    <span className="inline-block whitespace-nowrap rounded-full border border-[#0D6E62]/30 bg-[#0D6E62]/10 px-2 py-0.5 text-[11px] font-semibold text-[#0D6E62] dark:border-[#2DD4BF]/30 dark:bg-[#2DD4BF]/15 dark:text-[#2DD4BF]">
+      Eksportir
+    </span>
+  ) : (
+    <span className="inline-block whitespace-nowrap rounded-full border border-stone-200 bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+      Lokal
+    </span>
+  )
+
+export function formatUsd(value?: number | null): string {
+  const n = Number(value ?? 0)
+  if (!Number.isFinite(n) || n <= 0) return 'USD $0'
+  return `USD $${Math.round(n).toLocaleString('id-ID')}`
+}

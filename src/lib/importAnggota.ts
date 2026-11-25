@@ -16,6 +16,9 @@ export const IMPORT_TEMPLATE_HEADERS = [
   'website_url',
   'katalog_url',
   'status_keanggotaan',
+  'is_ekspor',
+  'negara_tujuan_ekspor',
+  'nilai_ekspor_usd',
 ] as const
 
 export interface ParsedImportRow {
@@ -170,6 +173,13 @@ const HEADER_ALIASES: Record<string, string> = {
   katalog: 'katalog_url',
   status_keanggotaan: 'status_keanggotaan',
   status: 'status_keanggotaan',
+  is_ekspor: 'is_ekspor',
+  orientasi_pasar: 'is_ekspor',
+  ekspor: 'is_ekspor',
+  negara_tujuan_ekspor: 'negara_tujuan_ekspor',
+  negara_ekspor: 'negara_tujuan_ekspor',
+  nilai_ekspor_usd: 'nilai_ekspor_usd',
+  nilai_ekspor: 'nilai_ekspor_usd',
   logo_url: 'logo_url',
 }
 
@@ -186,6 +196,7 @@ export function validateImportCsv(
   text: string,
   dpds: Dpd[],
   lockedDpdId: string,
+  overrideDpdId?: string,
 ): { rows: ParsedImportRow[]; headerError: string | null } {
   const matrix = parseCsvText(text)
   if (matrix.length < 2) {
@@ -208,6 +219,7 @@ export function validateImportCsv(
 
   const matchDpd = buildDpdMatcher(dpds)
   const lockedDpdObj = lockedDpdId ? dpds.find((d) => d.id === lockedDpdId) ?? null : null
+  const overrideDpdObj = overrideDpdId ? dpds.find((d) => d.id === overrideDpdId) ?? null : null
   const seenNumbers = new Set<string>()
   const parsedRows: ParsedImportRow[] = []
 
@@ -246,7 +258,12 @@ export function validateImportCsv(
     }
 
     let matchedDpd: Dpd | null = null
-    if (lockedDpdId) {
+    if (overrideDpdId) {
+      matchedDpd = overrideDpdObj
+      if (!matchedDpd) {
+        errors.push('Wilayah DPD tujuan penggantian belum dipilih')
+      }
+    } else if (lockedDpdId) {
       const fromCsv = raw.dpd ? matchDpd(raw.dpd) : null
       if (raw.dpd && (!fromCsv || fromCsv.id !== lockedDpdId)) {
         errors.push(`DPD "${raw.dpd}" di luar wilayah Anda (${lockedDpdObj?.name ?? 'DPD terkunci'})`)
@@ -280,6 +297,17 @@ export function validateImportCsv(
     if (raw.katalog_url && !katalogUrl) errors.push('katalog_url tidak valid')
     const logoUrl = raw.logo_url ? normalizeUrl(raw.logo_url) : null
 
+    const rawEkspor = (raw.is_ekspor ?? '').trim().toLowerCase()
+    const isEkspor = ['true', 'ya', 'yes', '1', 'eksportir', 'ekspor'].includes(rawEkspor)
+    const negaraTujuan = isEkspor
+      ? (raw.negara_tujuan_ekspor ?? '')
+          .split(/[;|]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : []
+    const nilaiDigits = (raw.nilai_ekspor_usd ?? '').replace(/[^\d]/g, '')
+    const nilaiEksporUsd = isEkspor && nilaiDigits ? Number(nilaiDigits) : 0
+
     const payload: AnggotaInput | null =
       errors.length === 0 && badan && skala && status && matchedDpd
         ? {
@@ -298,6 +326,9 @@ export function validateImportCsv(
             status_keanggotaan: status,
             logo_url: logoUrl,
             dokumen_legalitas_url: null,
+            is_ekspor: isEkspor,
+            negara_tujuan_ekspor: negaraTujuan,
+            nilai_ekspor_usd: nilaiEksporUsd,
           }
         : null
 
@@ -333,6 +364,9 @@ export function downloadImportTemplateCsv(dpds: Dpd[]): void {
       'https://kolonitimur.co.id',
       'https://kolonitimur.co.id/katalog',
       'Aktif',
+      'Ya',
+      '"Amerika Serikat; Belanda; Jepang"',
+      '250000',
     ].join(','),
     [
       'HIMKI-2026-0002',
@@ -348,6 +382,9 @@ export function downloadImportTemplateCsv(dpds: Dpd[]): void {
       '',
       '',
       'Pending Verifikasi',
+      'Tidak',
+      '',
+      '0',
     ].join(','),
   ]
 

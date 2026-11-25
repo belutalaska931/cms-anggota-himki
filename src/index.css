@@ -4,19 +4,19 @@
 
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-100;
+    @apply bg-[#F7F8F6] text-slate-800 antialiased dark:bg-[#0D1917] dark:text-slate-100;
   }
 }
 
 @layer components {
   .input-base {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100;
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-[#0D6E62] focus:ring-2 focus:ring-[#0D6E62]/25 dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-100 dark:focus:border-[#2DD4BF] dark:focus:ring-[#2DD4BF]/25;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-600 focus:outline-none focus:ring-2 focus:ring-gold/60 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-gold dark:text-navy-900 dark:hover:bg-gold-400;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-[#0D6E62] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#095249] focus:outline-none focus:ring-2 focus:ring-[#0D6E62]/40 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#D4A338] dark:text-[#08473F] dark:hover:bg-[#E3BC5A] dark:focus:ring-[#D4A338]/50;
   }
   .card {
-    @apply rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900;
+    @apply rounded-xl border border-slate-200/90 bg-white shadow-sm dark:border-[#1F3834] dark:bg-[#132421];
   }
   /* Privacy Mode: samarkan data sensitif */
   .privacy-on .sensitive {

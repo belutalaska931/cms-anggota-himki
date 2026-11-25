@@ -41,7 +41,7 @@ export default function AuditLogPanel() {
     setLoading(true)
     const { data, error } = await supabase
       .from('audit_logs')
-      .select('*')
+      .select('id, created_at, actor_name, action, summary')
       .order('created_at', { ascending: false })
       .limit(50)
     if (error) toast.error(`Gagal memuat audit log: ${error.message}`)
