@@ -161,7 +161,7 @@ export default function VerifyMemberPage() {
                   Wilayah DPD
                 </div>
                 <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
-                  {record.dpd_name || '-'}
+                  {record.nama_dpd || '-'}
                 </div>
               </div>
 
@@ -215,7 +215,7 @@ export default function VerifyMemberPage() {
                 </span>
                 <h2 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">{displayName}</h2>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                  No. Anggota <strong>{record.nomor_anggota}</strong> ({record.dpd_name || '-'}) tercatat di database HIMKI, namun saat ini berstatus <strong>{record.status_keanggotaan}</strong> (belum/tidak aktif).
+                  No. Anggota <strong>{record.nomor_anggota}</strong> ({record.nama_dpd || '-'}) tercatat di database HIMKI, namun saat ini berstatus <strong>{record.status_keanggotaan}</strong> (belum/tidak aktif).
                 </p>
               </div>
             </div>
