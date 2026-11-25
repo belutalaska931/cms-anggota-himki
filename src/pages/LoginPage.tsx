@@ -36,73 +36,134 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-navy p-12 text-white lg:flex">
-        <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-gold/10" />
-        <div className="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-white/5" />
-        <div className="relative flex items-center gap-3">
-          <Logo size={44} />
-          <div className="leading-tight">
-            <div className="text-lg font-bold">DPP HIMKI</div>
-            <div className="text-xs text-gold-200">Himpunan Industri Mebel dan Kerajinan Indonesia</div>
-          </div>
-        </div>
-        <div className="relative">
-          <h1 className="text-4xl font-bold leading-tight">
-            Sistem Informasi <span className="text-gold">Keanggotaan Nasional</span>
-          </h1>
-          <p className="mt-4 max-w-md text-navy-100">
-            Kelola database anggota DPP dan DPD HIMKI secara terpusat, aman, dan terpercaya.
+      {/* Panel Kiri: Visual Branding Eksekutif */}
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0F2C59] via-[#0E3F5E] to-[#0D6E62] p-12 text-white lg:flex">
+        {/* Aksen tekstur halus & glow modern */}
+        <svg
+          aria-hidden
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.07]"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <pattern id="himki-login-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+              <path d="M0 16 Q8 8 16 16 T32 16" fill="none" stroke="white" strokeWidth="1" />
+              <path d="M16 0 Q24 8 16 16 T16 32" fill="none" stroke="white" strokeWidth="1" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#himki-login-grid)" />
+        </svg>
+        <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-gold/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -left-20 h-96 w-96 rounded-full bg-teal-300/10 blur-3xl" />
+
+        {/* Tengah Atas: Logo + Judul HIMKI + Sub-judul */}
+        <div className="relative flex flex-1 flex-col items-center justify-center text-center">
+          <Logo size={92} className="rounded-2xl p-2 shadow-xl ring-4 ring-white/15" />
+          <h1 className="mt-6 text-4xl font-extrabold tracking-[0.22em] text-white">HIMKI</h1>
+          <p className="mt-2 text-sm font-medium text-gold-200">
+            Himpunan Industri Mebel dan Kerajinan Indonesia
+          </p>
+          <p className="mt-1 text-sm italic text-white/80">
+            Indonesia Furniture and Craft Industry Association
           </p>
         </div>
-        <div className="relative text-xs text-navy-200">© 2026 DPP HIMKI</div>
+
+        {/* Bagian Bawah: Tagline */}
+        <div className="relative border-t border-white/15 pt-6 text-center">
+          <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-gold" />
+          <p className="text-sm font-medium tracking-wide text-white/95">
+            &ldquo;Memperkuat Daya Saing Industri Mebel dan Kerajinan Indonesia&rdquo;
+          </p>
+        </div>
       </div>
 
-      <div className="flex items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
+      {/* Panel Kanan: Form Login */}
+      <div className="flex items-center justify-center bg-white px-6 py-10 dark:bg-slate-950 sm:px-12">
         <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Logo size={40} />
-            <div className="font-bold text-navy dark:text-white">CMS Anggota DPP HIMKI</div>
+          <div className="mb-6">
+            <Logo size={56} className="rounded-2xl p-1.5 shadow-md ring-1 ring-slate-200 dark:ring-slate-700" />
           </div>
-          <h2 className="text-2xl font-bold text-navy dark:text-white">Masuk ke akun Anda</h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Akses hanya untuk Superadmin DPP dan Admin DPD yang terdaftar.
+
+          <h2 className="text-2xl font-extrabold leading-snug tracking-tight text-navy dark:text-white sm:text-3xl">
+            <span className="block">Selamat Datang</span>
+            <span className="block">di Portal Keanggotaan HIMKI</span>
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            Sistem Informasi Database Terpadu Pengurus Pusat (DPP) dan 18 Dewan Pengurus Daerah (DPD) HIMKI.
           </p>
 
           {error && (
-            <div role="alert" className="mt-6 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
+            <div
+              role="alert"
+              className="mt-6 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
+            >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={onSubmit} className="mt-6 space-y-4">
+          <form onSubmit={onSubmit} className="mt-7 space-y-4">
             <div>
-              <label htmlFor="email" className="mb-1.5 block text-sm font-medium">Email</label>
+              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                Email
+              </label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input id="email" type="email" required autoComplete="email" value={email}
-                  onChange={(e) => setEmail(e.target.value)} className="input-base pl-10" placeholder="nama@himki.or.id" />
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="input-base pl-10"
+                  placeholder="admin@himki.id"
+                />
               </div>
             </div>
+
             <div>
-              <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Password</label>
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                Password
+              </label>
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input id="password" type={showPw ? 'text' : 'password'} required autoComplete="current-password"
-                  value={password} onChange={(e) => setPassword(e.target.value)} className="input-base pl-10 pr-10" placeholder="••••••••" />
-                <button type="button" onClick={() => setShowPw((v) => !v)} aria-label="Tampilkan password"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <input
+                  id="password"
+                  type={showPw ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="input-base pl-10 pr-10"
+                  placeholder="••••••••"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((v) => !v)}
+                  aria-label="Tampilkan password"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-600 dark:hover:text-slate-200"
+                >
                   {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
-            <button type="submit" disabled={submitting} className="btn-primary w-full">
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0F2C59] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-600 focus:outline-none focus:ring-2 focus:ring-gold/60 disabled:cursor-not-allowed disabled:opacity-60"
+            >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {submitting ? 'Memproses…' : 'Masuk'}
             </button>
           </form>
-          <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            Lupa password atau belum punya akun? Hubungi Superadmin DPP.
+
+          <p className="mt-8 border-t border-slate-100 pt-6 text-center text-xs leading-relaxed text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            Perlu Bantuan Akses? Hubungi Sekretariat DPP HIMKI (
+            <a href="mailto:info@himki.id" className="font-semibold text-navy hover:underline dark:text-gold">
+              info@himki.id
+            </a>
+            )
           </p>
         </div>
       </div>

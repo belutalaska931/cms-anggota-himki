@@ -3,14 +3,17 @@ interface Props {
   className?: string
 }
 
-export default function Logo({ size = 36, className = '' }: Props) {
+export default function Logo({ size = 40, className = '' }: Props) {
   return (
     <div
-      className={`flex items-center justify-center rounded-lg bg-gold font-extrabold text-navy-900 ${className}`}
-      style={{ width: size, height: size, fontSize: size * 0.42 }}
-      aria-label="HIMKI"
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1 shadow-sm ring-1 ring-black/5 ${className}`}
+      style={{ width: size, height: size }}
     >
-      H
+      <img
+        src="/logo-himki.png"
+        alt="Logo HIMKI"
+        className="h-full w-full object-contain"
+      />
     </div>
   )
 }

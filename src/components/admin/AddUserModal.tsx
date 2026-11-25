@@ -108,7 +108,7 @@ export default function AddUserModal({ dpds, onClose, onCreated }: Props) {
           <label className="mb-1.5 block text-sm font-medium">Role *</label>
           <select className="input-base" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
             <option value="admin_dpd">Admin DPD</option>
-            <option value="superadmin_dpp">Superadmin DPP</option>
+            <option value="superadmin_dpp">DPP</option>
           </select>
         </div>
         {role === 'admin_dpd' && (

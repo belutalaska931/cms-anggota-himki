@@ -396,7 +396,7 @@ export default function MembersPage() {
 
       {isAdminDpd && !lockedDpd && (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-          Akun Anda belum terhubung ke DPD. Hubungi Superadmin DPP.
+          Akun Anda belum terhubung ke DPD. Hubungi DPP.
         </div>
       )}
 

@@ -28,7 +28,7 @@ export default function ProtectedRoute({ allowedRoles }: Props) {
         <div className="card max-w-md p-6 text-center">
           <h1 className="text-lg font-semibold">Profil tidak ditemukan</h1>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            Akun Anda belum memiliki profil di sistem. Hubungi Superadmin DPP.
+            Akun Anda belum memiliki profil di sistem. Hubungi DPP.
             {profileError ? ` (${profileError})` : ''}
           </p>
           <button className="btn-primary mt-4" onClick={() => void signOut()}>

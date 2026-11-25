@@ -263,7 +263,7 @@ export default function DashboardPage() {
 
       {isAdminDpd && !lockedDpd && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-          Akun Admin DPD Anda belum terhubung ke wilayah DPD manapun. Hubungi Superadmin DPP untuk pengaturan akses wilayah.
+          Akun Admin DPD Anda belum terhubung ke wilayah DPD manapun. Hubungi DPP untuk pengaturan akses wilayah.
         </div>
       )}
 

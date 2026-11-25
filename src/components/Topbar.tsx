@@ -6,7 +6,7 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { profile } = useAuth()
   const { dark, toggleDark, privacy, togglePrivacy } = useUI()
 
-  const roleLabel = profile?.role === 'superadmin_dpp' ? 'Superadmin DPP' : `Admin DPD${profile?.dpd?.name ? ` · ${profile.dpd.name}` : ''}`
+  const roleLabel = profile?.role === 'superadmin_dpp' ? 'DPP' : `Admin DPD${profile?.dpd?.name ? ` · ${profile.dpd.name}` : ''}`
   const badgeClass =
     profile?.role === 'superadmin_dpp'
       ? 'bg-gold-100 text-gold-700 dark:bg-gold/20 dark:text-gold-200'

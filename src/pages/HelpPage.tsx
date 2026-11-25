@@ -29,8 +29,8 @@ const tabs: Tab[] = [
         q: 'Cara login',
         a: (
           <Steps>
-            <li>Buka alamat CMS, lalu masukkan <strong>email</strong> dan <strong>password</strong> dari Superadmin DPP.</li>
-            <li>Belum ada akun? Tidak ada pendaftaran sendiri — minta dibuatkan Superadmin DPP.</li>
+            <li>Buka alamat CMS, lalu masukkan <strong>email</strong> dan <strong>password</strong> dari DPP.</li>
+            <li>Belum ada akun? Tidak ada pendaftaran sendiri — minta dibuatkan DPP.</li>
             <li>Setelah masuk pertama kali, ganti password sementara di menu <strong>Pengaturan Akun</strong>.</li>
           </Steps>
         ),
@@ -103,9 +103,9 @@ const tabs: Tab[] = [
   },
   {
     id: 'superadmin',
-    label: 'Panduan Superadmin DPP',
+    label: 'Panduan DPP',
     icon: ShieldCheck,
-    badge: 'Khusus Superadmin',
+    badge: 'Khusus DPP',
     items: [
       {
         q: 'Menambah akun Admin DPD',
@@ -168,7 +168,7 @@ const tabs: Tab[] = [
       },
       {
         q: 'Tidak bisa login / akun belum terhubung DPD',
-        a: 'Hubungi Superadmin DPP untuk reset password atau mengatur wilayah DPD akun Anda.',
+        a: 'Hubungi DPP untuk reset password atau mengatur wilayah DPD akun Anda.',
       },
       {
         q: 'Tanggal KTA kosong, apakah tetap bisa dicetak?',

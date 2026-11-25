@@ -250,7 +250,7 @@ export default function AdminDpdPage() {
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">Superadmin DPP</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">DPP</div>
             <div className="text-xl font-bold text-slate-900 dark:text-white">{superadminCount}</div>
           </div>
         </div>
@@ -283,7 +283,7 @@ export default function AdminDpdPage() {
           className="input-base sm:w-52"
         >
           <option value="">Semua Role</option>
-          <option value="superadmin_dpp">Superadmin DPP</option>
+          <option value="superadmin_dpp">DPP</option>
           <option value="admin_dpd">Admin DPD</option>
         </select>
       </div>
@@ -348,7 +348,7 @@ export default function AdminDpdPage() {
                           onChange={(e) => updateDraft(p, { role: e.target.value as UserRole })}
                           className="input-base max-w-[180px] py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          <option value="superadmin_dpp">Superadmin DPP</option>
+                          <option value="superadmin_dpp">DPP</option>
                           <option value="admin_dpd">Admin DPD</option>
                         </select>
                       </td>
@@ -444,7 +444,7 @@ export default function AdminDpdPage() {
                         onChange={(e) => updateDraft(p, { role: e.target.value as UserRole })}
                         className="input-base py-2 text-xs disabled:opacity-60"
                       >
-                        <option value="superadmin_dpp">Superadmin DPP</option>
+                        <option value="superadmin_dpp">DPP</option>
                         <option value="admin_dpd">Admin DPD</option>
                       </select>
                     </div>
@@ -535,7 +535,7 @@ export default function AdminDpdPage() {
               Panduan Menambah Akun Admin Baru via Supabase Auth Dashboard
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Demi keamanan, aplikasi ini tidak menyediakan pendaftaran publik. Pembuatan akun baru dilakukan langsung oleh Superadmin melalui Supabase Dashboard:
+              Demi keamanan, aplikasi ini tidak menyediakan pendaftaran publik. Pembuatan akun baru dilakukan langsung oleh DPP melalui Supabase Dashboard:
             </p>
             <ol className="list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
               <li>

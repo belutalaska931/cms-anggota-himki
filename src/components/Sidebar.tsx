@@ -49,12 +49,14 @@ export default function Sidebar({ mobileOpen, onCloseMobile }: Props) {
           sidebarCollapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
-        <div className={`flex h-16 items-center gap-3 border-b border-white/10 px-4 ${sidebarCollapsed ? 'justify-center' : ''}`}>
-          <Logo />
+        <div className={`flex min-h-[4.5rem] items-center gap-3 border-b border-white/10 px-4 py-2.5 ${sidebarCollapsed ? 'justify-center' : ''}`}>
+          <Logo size={40} />
           {!sidebarCollapsed && (
-            <div className="leading-tight text-white">
-              <div className="text-sm font-bold">DPP HIMKI</div>
-              <div className="text-[11px] text-gold-200">CMS Anggota</div>
+            <div className="min-w-0 leading-tight text-white">
+              <div className="text-sm font-bold tracking-wide">HIMKI</div>
+              <div className="mt-0.5 text-[10px] leading-snug text-gold-200/90">
+                Himpunan Industri Mebel dan Kerajinan Indonesia
+              </div>
             </div>
           )}
         </div>
@@ -82,12 +84,17 @@ export default function Sidebar({ mobileOpen, onCloseMobile }: Props) {
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={onCloseMobile} />
           <aside className="absolute inset-y-0 left-0 flex w-72 flex-col bg-navy dark:bg-navy-900">
-            <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
-              <div className="flex items-center gap-3">
-                <Logo />
-                <span className="text-sm font-bold text-white">DPP HIMKI</span>
+            <div className="flex min-h-[4.5rem] items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
+              <div className="flex min-w-0 items-center gap-3">
+                <Logo size={40} />
+                <div className="min-w-0 leading-tight text-white">
+                  <div className="text-sm font-bold tracking-wide">HIMKI</div>
+                  <div className="mt-0.5 text-[10px] leading-snug text-gold-200/90">
+                    Himpunan Industri Mebel dan Kerajinan Indonesia
+                  </div>
+                </div>
               </div>
-              <button onClick={onCloseMobile} className="text-white" aria-label="Tutup menu">
+              <button onClick={onCloseMobile} className="shrink-0 text-white" aria-label="Tutup menu">
                 <X className="h-5 w-5" />
               </button>
             </div>
