@@ -11,6 +11,7 @@ const MembersPage = lazy(() => import('./pages/MembersPage'))
 const AdminDpdPage = lazy(() => import('./pages/AdminDpdPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const HelpPage = lazy(() => import('./pages/HelpPage'))
+const VerifyMemberPage = lazy(() => import('./pages/VerifyMemberPage'))
 
 function PageFallback() {
   return (
@@ -25,6 +26,22 @@ export default function App() {
     <ErrorBoundary>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/verify"
+          element={
+            <Suspense fallback={<PageFallback />}>
+              <VerifyMemberPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/verify/:lookupKey"
+          element={
+            <Suspense fallback={<PageFallback />}>
+              <VerifyMemberPage />
+            </Suspense>
+          }
+        />
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route

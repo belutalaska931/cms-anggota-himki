@@ -1,9 +1,11 @@
+import { QRCodeSVG } from 'qrcode.react'
 import { formatIdDate } from '../../lib/kta'
 
 export const KTA_WIDTH = 1000
 export const KTA_HEIGHT = 707 // rasio A5 Landscape 1.414 : 1
 
 interface Props {
+  memberId: string
   nomorAnggota: string
   namaPerusahaan: string
   pimpinan: string
@@ -16,6 +18,7 @@ interface Props {
 const FONT = "'Inter', 'Segoe UI', Arial, sans-serif"
 
 export default function KtaCard({
+  memberId,
   nomorAnggota,
   namaPerusahaan,
   pimpinan,
@@ -24,6 +27,7 @@ export default function KtaCard({
   issued,
   expires,
 }: Props) {
+  const verifyUrl = `${window.location.origin}/verify/${memberId}`
   return (
     <div
       style={{
@@ -187,6 +191,28 @@ export default function KtaCard({
         <div style={{ fontSize: '15.5px', lineHeight: 1.3, marginTop: '2px' }}>
           Ketua Umum
         </div>
+      </div>
+
+      {/* QR Code Verifikasi Keaslian KTA (pojok kanan bawah, di atas copyright) */}
+      <div
+        style={{
+          position: 'absolute',
+          right: '4.5%',
+          bottom: '9.8%',
+          backgroundColor: '#FFFFFF',
+          padding: '4px',
+          borderRadius: '6px',
+          boxShadow: '0 1px 4px rgba(0, 0, 0, 0.12)',
+          lineHeight: 0,
+        }}
+      >
+        <QRCodeSVG
+          value={verifyUrl}
+          size={56}
+          level="M"
+          bgColor="#FFFFFF"
+          fgColor="#08473F"
+        />
       </div>
 
       {/* Copyright pojok kanan bawah di atas strip hijau */}

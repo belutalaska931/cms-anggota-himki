@@ -18,7 +18,7 @@ import {
   Upload,
 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
-import { CompanyLogo, EksporBadge, SkalaBadge, StatusBadge } from '../components/members/MemberParts'
+import { CompanyLogo, CompletenessMiniBar, EksporBadge, SkalaBadge, StatusBadge } from '../components/members/MemberParts'
 import MemberFormModal from '../components/members/MemberFormModal'
 import MemberDetailModal from '../components/members/MemberDetailModal'
 import ConfirmModal from '../components/members/ConfirmModal'
@@ -28,6 +28,7 @@ import { supabase } from '../lib/supabase'
 import { exportAnggotaToCsv, exportAnggotaToWixJson } from '../lib/exportAnggota'
 import { formatCompanyName } from '../lib/formatCompany'
 import { maskEmail, maskPhone } from '../lib/mask'
+import { calculateMemberCompleteness } from '../utils/completeness'
 import { useAuth } from '../context/AuthContext'
 import { useUI } from '../context/UIContext'
 import { useToast } from '../context/ToastContext'
@@ -40,11 +41,11 @@ const KtaModal = lazy(() => import('../components/members/KtaModal'))
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const
 
-// Kolom minimal untuk tampilan tabel utama (hemat Supabase egress)
+// Kolom minimal untuk tampilan tabel utama & kalkulasi skor kelengkapan (hemat Supabase egress)
 const MEMBER_LIST_COLS =
-  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, nama_pic, telepon_pic, email_utama, status_keanggotaan, is_ekspor, logo_url, created_at'
+  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, status_keanggotaan, is_ekspor, logo_url, created_at'
 const MEMBER_LIST_COLS_FALLBACK =
-  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, nama_pic, telepon_pic, email_utama, status_keanggotaan, logo_url, created_at'
+  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, status_keanggotaan, logo_url, created_at'
 const MEMBER_EXPORT_COLS =
   'id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, kota_kabupaten, alamat_lengkap, nama_pic, email_utama, telepon_pic, website_url, katalog_url, status_keanggotaan, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, logo_url'
 const MEMBER_FULL_COLS =
@@ -57,8 +58,9 @@ interface Filters {
   skala: string
   status: string
   ekspor: string
+  completeness: string
 }
-const EMPTY: Filters = { search: '', dpd: '', badan: '', skala: '', status: '', ekspor: '' }
+const EMPTY: Filters = { search: '', dpd: '', badan: '', skala: '', status: '', ekspor: '', completeness: '' }
 
 function buildPageNumbers(current: number, totalPages: number): (number | 'ellipsis')[] {
   if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i)
@@ -84,8 +86,10 @@ export default function MembersPage() {
   const [filters, setFilters] = useState<Filters>(() => {
     const statusParam = searchParams.get('status') ?? ''
     const dpdParam = searchParams.get('dpd') ?? ''
+    const filterParam = searchParams.get('filter') ?? ''
     const validStatus = (STATUS_KEANGGOTAAN as readonly string[]).includes(statusParam) ? statusParam : ''
-    return { ...EMPTY, status: validStatus, dpd: isAdminDpd ? '' : dpdParam }
+    const validCompleteness = filterParam === 'incomplete' || filterParam === 'complete' ? filterParam : ''
+    return { ...EMPTY, status: validStatus, dpd: isAdminDpd ? '' : dpdParam, completeness: validCompleteness }
   })
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(0)
@@ -150,7 +154,7 @@ export default function MembersPage() {
     setLoading(true)
     setSelectedIds(new Set())
 
-    const runQuery = async (cols: string) => {
+    const runPagedQuery = async (cols: string) => {
       let q = supabase.from('anggota').select(cols, { count: 'exact' })
       if (effectiveDpd) q = q.eq('dpd_id', effectiveDpd)
       if (filters.badan) q = q.eq('badan_usaha', filters.badan)
@@ -171,10 +175,49 @@ export default function MembersPage() {
         .range(page * pageSize, page * pageSize + pageSize - 1)
     }
 
+    const runCompletenessFilteredQuery = async (cols: string) => {
+      const batchSize = 1000
+      const all: Anggota[] = []
+      let from = 0
+      while (true) {
+        let q = supabase.from('anggota').select(cols)
+        if (effectiveDpd) q = q.eq('dpd_id', effectiveDpd)
+        if (filters.badan) q = q.eq('badan_usaha', filters.badan)
+        if (filters.skala) q = q.eq('skala_usaha', filters.skala)
+        if (filters.status) q = q.eq('status_keanggotaan', filters.status)
+        if (filters.ekspor === 'ekspor') q = q.eq('is_ekspor', true)
+        else if (filters.ekspor === 'lokal') q = q.or('is_ekspor.is.null,is_ekspor.eq.false')
+        if (debouncedSearch) {
+          const s = debouncedSearch.replace(/[,()%*\\]/g, ' ').trim()
+          if (s) {
+            q = q.or(
+              `nama_perusahaan.ilike.%${s}%,nomor_anggota.ilike.%${s}%,kota_kabupaten.ilike.%${s}%,nama_pic.ilike.%${s}%`,
+            )
+          }
+        }
+        const { data, error } = await q.order('nama_perusahaan').range(from, from + batchSize - 1)
+        if (error) return { data: null, count: 0, error }
+        const batch = (data ?? []) as unknown as Anggota[]
+        all.push(...batch)
+        if (batch.length < batchSize) break
+        from += batchSize
+      }
+      const matched = all.filter((m) => {
+        const { score } = calculateMemberCompleteness(m)
+        return filters.completeness === 'complete' ? score >= 80 : score < 80
+      })
+      return {
+        data: matched.slice(page * pageSize, page * pageSize + pageSize),
+        count: matched.length,
+        error: null,
+      }
+    }
+
     void (async () => {
-      let res = await runQuery(MEMBER_LIST_COLS)
+      const runner = filters.completeness ? runCompletenessFilteredQuery : runPagedQuery
+      let res = await runner(MEMBER_LIST_COLS)
       if (res.error && res.error.message.toLowerCase().includes('is_ekspor')) {
-        res = await runQuery(MEMBER_LIST_COLS_FALLBACK)
+        res = await runner(MEMBER_LIST_COLS_FALLBACK)
       }
       if (id !== reqId.current) return
       if (res.error) toast.error(`Gagal memuat anggota: ${res.error.message}`)
@@ -193,6 +236,7 @@ export default function MembersPage() {
     filters.skala,
     filters.status,
     filters.ekspor,
+    filters.completeness,
     debouncedSearch,
     page,
     pageSize,
@@ -228,16 +272,23 @@ export default function MembersPage() {
 
   const setFilter = (k: keyof Filters, v: string) => {
     setFilters((p) => ({ ...p, [k]: v }))
-    if (k === 'status' || k === 'dpd') {
+    if (k === 'status' || k === 'dpd' || k === 'completeness') {
       const next = new URLSearchParams(searchParams)
-      if (v) next.set(k, v)
-      else next.delete(k)
+      const paramKey = k === 'completeness' ? 'filter' : k
+      if (v) next.set(paramKey, v)
+      else next.delete(paramKey)
       setSearchParams(next, { replace: true })
     }
     if (k !== 'search') setPage(0)
   }
   const hasActive = Boolean(
-    filters.search || filters.badan || filters.skala || filters.status || filters.ekspor || (!isAdminDpd && filters.dpd),
+    filters.search ||
+      filters.badan ||
+      filters.skala ||
+      filters.status ||
+      filters.ekspor ||
+      filters.completeness ||
+      (!isAdminDpd && filters.dpd),
   )
   const reset = () => {
     setFilters({ ...EMPTY })
@@ -452,7 +503,7 @@ export default function MembersPage() {
             className="input-base pl-10"
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <div className="relative">
             <select
               value={lockedDpd || filters.dpd}
@@ -482,6 +533,11 @@ export default function MembersPage() {
             <option value="">Semua Orientasi</option>
             <option value="ekspor">Eksportir</option>
             <option value="lokal">Pasar Lokal</option>
+          </select>
+          <select value={filters.completeness} onChange={(e) => setFilter('completeness', e.target.value)} aria-label="Filter Kelengkapan Data" className="input-base">
+            <option value="">Semua Kelengkapan</option>
+            <option value="complete">Data Lengkap (≥ 80%)</option>
+            <option value="incomplete">Belum Lengkap (&lt; 80%)</option>
           </select>
         </div>
         {hasActive && (
@@ -569,7 +625,10 @@ export default function MembersPage() {
                           <div className="text-xs text-slate-500 dark:text-slate-400">{email(m)}</div>
                         </td>
                         <td className="px-4 py-3"><SkalaBadge value={m.skala_usaha} /></td>
-                        <td className="px-4 py-3"><StatusBadge value={m.status_keanggotaan} /></td>
+                        <td className="px-4 py-3">
+                          <StatusBadge value={m.status_keanggotaan} />
+                          <CompletenessMiniBar member={m} />
+                        </td>
                         <td className="px-4 py-3"><div className="flex justify-end"><Actions m={m} /></div></td>
                       </tr>
                     )
@@ -602,11 +661,12 @@ export default function MembersPage() {
                         <div className="text-xs text-slate-500 dark:text-slate-400">{m.nomor_anggota} · {dpdName(m.dpd_id)} · {m.kota_kabupaten}</div>
                       </div>
                     </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
                       <SkalaBadge value={m.skala_usaha} />
                       <StatusBadge value={m.status_keanggotaan} />
                       <EksporBadge isEkspor={m.is_ekspor} />
                     </div>
+                    <CompletenessMiniBar member={m} />
                     <div className="mt-3 text-sm">
                       <div>{m.nama_pic}</div>
                       <div className="text-slate-500 dark:text-slate-400">{phone(m)}</div>

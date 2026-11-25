@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import KpiCards from '../components/dashboard/KpiCards'
+import CompletenessWidget from '../components/dashboard/CompletenessWidget'
 import IndonesiaDpdMap from '../components/dashboard/IndonesiaDpdMap'
 import DpdBarChart from '../components/dashboard/DpdBarChart'
 import type { DpdStatItem } from '../components/dashboard/DpdBarChart'
@@ -10,6 +11,7 @@ import type { DonutSlice } from '../components/dashboard/CompositionDonuts'
 import ExportersTableWidget from '../components/dashboard/ExportersTableWidget'
 import type { ExporterRow } from '../components/dashboard/ExportersTableWidget'
 import RecentActivityWidget from '../components/dashboard/RecentActivityWidget'
+import { calculateMemberCompleteness } from '../utils/completeness'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useUI } from '../context/UIContext'
@@ -26,6 +28,13 @@ interface SummaryRow {
   badan_usaha: BadanUsaha
   skala_usaha: SkalaUsaha
   status_keanggotaan: StatusKeanggotaan
+  kota_kabupaten: string
+  alamat_lengkap: string
+  nama_pic: string
+  telepon_pic: string
+  email_utama: string
+  website_url: string | null
+  katalog_url: string | null
   logo_url: string | null
   is_ekspor?: boolean | null
   negara_tujuan_ekspor?: string[] | null
@@ -75,8 +84,8 @@ async function fetchAllSummaryRows(lockedDpd: string): Promise<SummaryRow[]> {
   let useExportCols = true
   while (true) {
     const cols = useExportCols
-      ? 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, logo_url, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd'
-      : 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, logo_url'
+      ? 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd'
+      : 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url'
     let q = supabase.from('anggota').select(cols).range(from, from + pageSize - 1)
     if (lockedDpd) q = q.eq('dpd_id', lockedDpd)
     const { data, error } = await q
@@ -276,11 +285,20 @@ export default function DashboardPage() {
     let eksportirCount = 0
     let lokalCount = 0
     let totalEksporUsd = 0
+    let completenessSum = 0
+    let completeCount = 0
+    let incompleteCount = 0
     const exporters: ExporterRow[] = []
 
     for (const r of activeScopedRows) {
       if (r.skala_usaha in scopedSkala) scopedSkala[r.skala_usaha]++
       if (r.badan_usaha in scopedBadan) scopedBadan[r.badan_usaha]++
+
+      const comp = calculateMemberCompleteness(r)
+      completenessSum += comp.score
+      if (comp.score >= 80) completeCount++
+      else incompleteCount++
+
       if (r.is_ekspor) {
         eksportirCount++
         const val = Number(r.nilai_ekspor_usd ?? 0) || 0
@@ -316,6 +334,9 @@ export default function DashboardPage() {
       { name: 'Pasar Lokal', value: lokalCount, color: dark ? '#D4A338' : '#D4A338' },
     ]
 
+    const averageCompleteness =
+      activeScopedRows.length > 0 ? Math.round(completenessSum / activeScopedRows.length) : 0
+
     return {
       total,
       scopedTotal: activeScopedRows.length,
@@ -330,6 +351,9 @@ export default function DashboardPage() {
       eksporSlices,
       totalEksporUsd,
       exporters,
+      averageCompleteness,
+      completeCount,
+      incompleteCount,
     }
   }, [summaryRows, dpds, dpdMap, lockedDpd, isAdminDpd, selectedDpdId, dark])
 
@@ -379,6 +403,16 @@ export default function DashboardPage() {
         ukm={stats.ukm}
         pending={stats.pending}
         scopeLabel={scopeLabel}
+        loading={loading}
+      />
+
+      {/* 1b. Widget Skor Kelengkapan Data Anggota */}
+      <CompletenessWidget
+        averageScore={stats.averageCompleteness}
+        completeCount={stats.completeCount}
+        incompleteCount={stats.incompleteCount}
+        total={stats.scopedTotal}
+        scopeLabel={!isAdminDpd && selectedDpdId ? dpdName(selectedDpdId) : scopeLabel}
         loading={loading}
       />
 

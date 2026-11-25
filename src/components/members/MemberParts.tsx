@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { FALLBACK_LOGO } from '../../lib/mask'
+import { calculateMemberCompleteness } from '../../utils/completeness'
+import type { CompletenessInput } from '../../utils/completeness'
 import type { SkalaUsaha, StatusKeanggotaan } from '../../types/anggota'
 
 export function CompanyLogo({ url, name, size = 40 }: { url: string | null; name: string; size?: number }) {
@@ -50,4 +52,35 @@ export function formatUsd(value?: number | null): string {
   const n = Number(value ?? 0)
   if (!Number.isFinite(n) || n <= 0) return 'USD $0'
   return `USD $${Math.round(n).toLocaleString('id-ID')}`
+}
+
+export function CompletenessMiniBar({ member }: { member: CompletenessInput }) {
+  const { score, missing } = calculateMemberCompleteness(member)
+  const isComplete = score >= 80
+  const isMid = score >= 50 && score < 80
+
+  const barCls = isComplete
+    ? 'bg-[#0D6E62] dark:bg-[#2DD4BF]'
+    : isMid
+      ? 'bg-[#D4A338]'
+      : 'bg-rose-500'
+  const textCls = isComplete
+    ? 'text-[#0D6E62] dark:text-[#2DD4BF]'
+    : isMid
+      ? 'text-amber-700 dark:text-amber-300'
+      : 'text-rose-600 dark:text-rose-400'
+
+  const tooltip =
+    missing.length > 0
+      ? `Kelengkapan ${score}% · Belum lengkap: ${missing.join(', ')}`
+      : `Kelengkapan ${score}% · Data lengkap`
+
+  return (
+    <div title={tooltip} className="mt-1.5 flex items-center gap-2">
+      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200 dark:bg-[#0D1917]">
+        <div className={`h-full rounded-full ${barCls}`} style={{ width: `${score}%` }} />
+      </div>
+      <span className={`text-[11px] font-bold ${textCls}`}>{score}%</span>
+    </div>
+  )
 }

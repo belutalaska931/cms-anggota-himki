@@ -46,6 +46,7 @@ export default function KtaModal({ member, dpdName, onClose }: Props) {
   }, [])
 
   const cardProps = {
+    memberId: member.id,
     nomorAnggota: member.nomor_anggota,
     namaPerusahaan: displayName,
     pimpinan: member.nama_pic,
