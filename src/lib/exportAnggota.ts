@@ -11,8 +11,12 @@ export interface WixAnggotaRecord {
   logo: string
 }
 
+const FORMULA_TRIGGER_RE = /^[=@\t\r]/
+const PURE_NUMERIC_RE = /^-?\d+(?:\.\d+)?$/
+
 function escapeCsvCell(value: string | null | undefined): string {
-  const str = (value ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  const raw = (value ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  const str = !PURE_NUMERIC_RE.test(raw) && FORMULA_TRIGGER_RE.test(raw) ? `'${raw}` : raw
   if (/[",\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`
   }

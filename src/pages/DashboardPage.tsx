@@ -39,6 +39,14 @@ interface SummaryRow {
   is_ekspor?: boolean | null
   negara_tujuan_ekspor?: string[] | null
   nilai_ekspor_usd?: number | null
+  tahun_berdiri?: number | null
+  nomor_npwp?: string | null
+  nama_owner?: string | null
+  kategori_produk?: string | null
+  bidang_usaha?: Anggota['bidang_usaha']
+  kapasitas_container_bulan?: number | null
+  tenaga_kerja_tetap?: number | null
+  sertifikat_dimiliki?: string[] | null
 }
 
 // Palet Grafik Resmi HIMKI: Deep Teal, Warm Teak Gold, Sage Green, & Terracotta Wood
@@ -60,6 +68,7 @@ const BADAN_COLORS_LIGHT: Record<BadanUsaha, string> = {
   PT: '#0D6E62',
   CV: '#D4A338',
   UD: '#4D8B7A',
+  FA: '#7C6A9A',
   Koperasi: '#B86B35',
   Lainnya: '#8FA39E',
 }
@@ -68,6 +77,7 @@ const BADAN_COLORS_DARK: Record<BadanUsaha, string> = {
   PT: '#2DD4BF',
   CV: '#D4A338',
   UD: '#5CA692',
+  FA: '#A78BFA',
   Koperasi: '#D4844A',
   Lainnya: '#8FA39E',
 }
@@ -81,17 +91,19 @@ async function fetchAllSummaryRows(lockedDpd: string): Promise<SummaryRow[]> {
   const pageSize = 1000
   const all: SummaryRow[] = []
   let from = 0
-  let useExportCols = true
+  let colTier: 2 | 1 | 0 = 2
+  const COL_SETS: Record<2 | 1 | 0, string> = {
+    2: 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, tahun_berdiri, nomor_npwp, nama_owner, kategori_produk, bidang_usaha, kapasitas_container_bulan, tenaga_kerja_tetap, sertifikat_dimiliki',
+    1: 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd',
+    0: 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url',
+  }
   while (true) {
-    const cols = useExportCols
-      ? 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd'
-      : 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url'
-    let q = supabase.from('anggota').select(cols).range(from, from + pageSize - 1)
+    let q = supabase.from('anggota').select(COL_SETS[colTier]).range(from, from + pageSize - 1)
     if (lockedDpd) q = q.eq('dpd_id', lockedDpd)
     const { data, error } = await q
     if (error) {
-      if (useExportCols && from === 0 && error.message.toLowerCase().includes('is_ekspor')) {
-        useExportCols = false
+      if (from === 0 && colTier > 0) {
+        colTier = (colTier - 1) as 1 | 0
         continue
       }
       throw error
@@ -196,6 +208,7 @@ export default function DashboardPage() {
       PT: 0,
       CV: 0,
       UD: 0,
+      FA: 0,
       Koperasi: 0,
       Lainnya: 0,
     })
@@ -326,8 +339,14 @@ export default function DashboardPage() {
       color: dark ? SKALA_COLORS_DARK[k] : SKALA_COLORS_LIGHT[k],
     }))
 
-    const badanKeys: BadanUsaha[] =
-      scopedBadan.Lainnya > 0 ? ['PT', 'CV', 'UD', 'Koperasi', 'Lainnya'] : ['PT', 'CV', 'UD', 'Koperasi']
+    const badanKeys: BadanUsaha[] = [
+      'PT',
+      'CV',
+      'UD',
+      ...(scopedBadan.FA > 0 ? (['FA'] as BadanUsaha[]) : []),
+      'Koperasi',
+      ...(scopedBadan.Lainnya > 0 ? (['Lainnya'] as BadanUsaha[]) : []),
+    ]
 
     const eksporSlices: DonutSlice[] = [
       { name: 'Eksportir', value: eksportirCount, color: dark ? '#2DD4BF' : '#0D6E62' },

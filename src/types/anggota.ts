@@ -1,6 +1,36 @@
-export const BADAN_USAHA = ['PT', 'CV', 'UD', 'Koperasi', 'Lainnya'] as const
+export const BADAN_USAHA = ['PT', 'CV', 'UD', 'FA', 'Koperasi', 'Lainnya'] as const
 export const SKALA_USAHA = ['UMKM', 'UKM', 'Menengah', 'PT Besar'] as const
 export const STATUS_KEANGGOTAAN = ['Aktif', 'Non-Aktif', 'Pending Verifikasi'] as const
+
+export const STATUS_BADAN_USAHA_OPTIONS = [
+  'Swasta Nasional',
+  'BUMN',
+  'BUMD',
+  'PMDN',
+  'PMA',
+  'BIRO',
+  'Perorangan',
+  'Lainnya',
+] as const
+
+export const BIDANG_FURNITURE_OPTIONS = ['Kayu', 'Rotan', 'Bambu', 'Metal', 'Plastik'] as const
+export const BIDANG_KERAJINAN_OPTIONS = ['Kayu', 'Rotan', 'Bambu', 'Metal', 'Keramik'] as const
+export const BIDANG_PENDUKUNG_OPTIONS = ['Kayu Olahan', 'Mesin/Aksesoris'] as const
+
+export const DOKUMEN_LEGALITAS_OPTIONS = [
+  '1) NIB',
+  '2) NPWP',
+  '3) IUI',
+  '4) TDI',
+  '5) SIUP',
+  '6) TDP',
+  '7) Surat Izin Lokasi',
+  '8) Izin AMDAL',
+  '9) UKL-UPL / SPPL',
+  '10) Dokumen Legalitas Lainnya / Izin PIRT (khusus IKM)',
+] as const
+
+export const SERTIFIKAT_OPTIONS = ['FSC', 'BSCI', 'SNI', 'ISO', 'Fair Trade', 'COC', 'SVLK'] as const
 
 export const NEGARA_EKSPOR_POPULER = [
   'Amerika Serikat',
@@ -21,6 +51,52 @@ export const NEGARA_EKSPOR_POPULER = [
 export type BadanUsaha = (typeof BADAN_USAHA)[number]
 export type SkalaUsaha = (typeof SKALA_USAHA)[number]
 export type StatusKeanggotaan = (typeof STATUS_KEANGGOTAAN)[number]
+
+export interface AlamatPabrik {
+  alamat: string
+  email: string
+  website: string
+  telp: string
+  fax: string
+}
+
+export interface AlamatShowroom {
+  alamat: string
+  telp: string
+  fax: string
+}
+
+export interface BidangUsahaJson {
+  furniture: string[]
+  furniture_lainnya: string
+  kerajinan: string[]
+  kerajinan_lainnya: string
+  pendukung: string[]
+  pendukung_lainnya: string
+}
+
+export interface ProdukDetailJson {
+  mebel: string
+  kerajinan: string
+  lainnya: string
+}
+
+export interface KebutuhanBahanBakuJson {
+  kayu_m3: string
+  rotan_ton: string
+  bambu: string
+  metal_besi: string
+  panel_board: string
+  lainnya_nama: string
+  lainnya_jumlah: string
+}
+
+export interface DokumenLegalitasJson {
+  checklist: string[]
+  link_gdrive: string
+  file_path: string | null
+  file_name: string | null
+}
 
 export interface Anggota {
   id: string
@@ -46,6 +122,31 @@ export interface Anggota {
   is_ekspor?: boolean | null
   negara_tujuan_ekspor?: string[] | null
   nilai_ekspor_usd?: number | null
+  // Butir 1–18 Formulir Resmi HIMKI
+  status_badan_usaha?: string[] | null
+  tahun_berdiri?: number | null
+  nomor_npwp?: string | null
+  alamat_npwp?: string | null
+  fax_kantor?: string | null
+  alamat_pabrik?: AlamatPabrik | null
+  alamat_showroom?: AlamatShowroom | null
+  nama_owner?: string | null
+  no_hp_owner?: string | null
+  omset_tahunan_idr?: number | null
+  pasar_dalam_negeri_persen?: number | null
+  pasar_luar_negeri_persen?: number | null
+  bidang_usaha?: BidangUsahaJson | null
+  produk_detail?: ProdukDetailJson | null
+  merek_produk?: string | null
+  kategori_produk?: string | null
+  kebutuhan_bahan_baku?: KebutuhanBahanBakuJson | null
+  kapasitas_pcs_bulan?: number | null
+  kapasitas_container_bulan?: number | null
+  tenaga_kerja_tetap?: number | null
+  tenaga_kerja_tidak_tetap?: number | null
+  dokumen_legalitas?: DokumenLegalitasJson | null
+  sertifikat_dimiliki?: string[] | null
+  foto_produk_urls?: string[] | null
   dpd?: { id: string; name: string } | null
 }
 

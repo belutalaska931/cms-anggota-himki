@@ -25,7 +25,7 @@ interface Props {
 export default function ImportCsvModal({ dpds, onClose, onImported }: Props) {
   const { profile } = useAuth()
   const toast = useToast()
-  const canReplaceDpd = profile?.role === 'superadmin_dpp' || profile?.role === 'admin_pusat'
+  const canReplaceDpd = profile?.role === 'superadmin_dpp'
   const lockedDpd = profile?.role === 'admin_dpd' ? (profile?.dpd_id ?? '') : ''
 
   const [mode, setMode] = useState<ImportMode>('upsert')
@@ -152,6 +152,10 @@ export default function ImportCsvModal({ dpds, onClose, onImported }: Props) {
       return
     }
     if (mode === 'replace_dpd') {
+      if (profile?.role !== 'superadmin_dpp') {
+        toast.error('Akses ditolak. Mode Reset & Ganti Total DPD hanya dapat dieksekusi oleh Superadmin IT.')
+        return
+      }
       if (!targetDpdId) {
         toast.error('Pilih wilayah DPD yang akan diganti datanya.')
         return
@@ -268,7 +272,7 @@ export default function ImportCsvModal({ dpds, onClose, onImported }: Props) {
       }
     >
       <div className="space-y-4">
-        {/* Pilihan Mode Import (Khusus Superadmin IT & Admin Sekretariat DPP) */}
+        {/* Pilihan Mode Import (Khusus Superadmin IT) */}
         {canReplaceDpd && (
           <div className="space-y-2.5">
             <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">

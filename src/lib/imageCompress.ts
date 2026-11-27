@@ -128,6 +128,48 @@ export async function compressAvatarImage(
   }
 }
 
+/**
+ * Mengompres foto produk / scan gambar dokumen di sisi browser
+ * (max-width: 1000px, JPEG quality 0.8).
+ */
+export async function compressProductPhoto(
+  file: File,
+  maxWidth = 1000,
+  quality = 0.8,
+): Promise<CompressedLogoResult> {
+  const img = await loadImage(file)
+  const srcW = img.naturalWidth || img.width
+  const srcH = img.naturalHeight || img.height
+  const scale = Math.min(1, maxWidth / Math.max(1, srcW))
+  const width = Math.max(1, Math.round(srcW * scale))
+  const height = Math.max(1, Math.round(srcH * scale))
+
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas tidak didukung oleh browser ini.')
+
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, width, height)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, 0, 0, width, height)
+
+  const blob = await canvasToBlob(canvas, 'image/jpeg', quality)
+  if (!blob) throw new Error('Gagal mengompres gambar.')
+
+  const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo'
+  const compressedFile = new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' })
+  return {
+    file: compressedFile,
+    originalSize: file.size,
+    compressedSize: compressedFile.size,
+    width,
+    height,
+  }
+}
+
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`

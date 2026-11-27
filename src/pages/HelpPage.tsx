@@ -62,7 +62,7 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
                   )}
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  Akses penuh seluruh 18 DPD, Peta Klaster &amp; Grafik Nasional, Manajemen Akun Admin (tambah user, ubah role/DPD, reset password), <strong>Audit Log</strong>, serta <strong>Export JSON Wix CMS</strong> ke <em>himki.id</em>.
+                  Akses penuh seluruh 18 DPD, Peta Klaster &amp; Grafik Nasional, Manajemen Akun Admin (tambah user, ubah role/DPD, reset password), <strong>Audit Log</strong>, <strong>Export JSON Wix CMS</strong> ke <em>himki.id</em>, serta satu-satunya peran yang berwenang melakukan <strong>penghapusan permanen data anggota</strong> &amp; <strong>Reset Total 1 DPD</strong>.
                 </p>
               </div>
 
@@ -76,7 +76,7 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
                   )}
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  Kelola penuh data anggota seluruh 18 DPD (Dashboard nasional, peta sebaran, tambah/edit/verifikasi, Bulk Edit, Import Upsert/Reset DPD, Export CSV/Excel, dan cetak PDF KTA), <strong>tanpa</strong> akses Manajemen Akun, Audit Log, maupun Export JSON Wix CMS.
+                  Kelola data anggota seluruh 18 DPD (Dashboard nasional, peta sebaran, tambah/edit/verifikasi, Bulk Edit, Import CSV Upsert, Export CSV/Excel, dan cetak PDF KTA), <strong>tanpa</strong> akses hapus permanen data anggota, Manajemen Akun, Audit Log, maupun Export JSON Wix CMS.
                 </p>
               </div>
 
@@ -90,10 +90,23 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
                   )}
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  Fokus mengelola data anggota, orientasi ekspor, Bulk Edit, Import CSV Upsert, Export CSV/Excel, dan cetak PDF KTA khusus anggota di <strong>wilayah DPD miliknya</strong> (dropdown DPD terkunci otomatis).
+                  Fokus mengelola data anggota, orientasi ekspor, Bulk Edit, Import CSV Upsert, Export CSV/Excel, dan cetak PDF KTA khusus anggota di <strong>wilayah DPD miliknya</strong> (dropdown DPD terkunci otomatis, <strong>tanpa</strong> akses hapus permanen).
                 </p>
               </div>
             </div>
+          ),
+        },
+        {
+          q: 'Kebijakan Keamanan Penghapusan Data Anggota & Validitas QR Code KTA',
+          a: (
+            <Bullets>
+              <li>
+                <strong>Hapus Permanen Khusus Superadmin IT:</strong> Demi menjaga keutuhan UUID database dan mencegah putusnya validitas QR Code pada Sertifikat KTA digital yang sudah dicetak, penghapusan permanen data anggota (hapus satuan, hapus massal, maupun Mode Reset Total DPD) hanya dapat dilakukan oleh <strong>Superadmin IT</strong> (<code>superadmin_dpp</code>).
+              </li>
+              <li>
+                <strong>Gunakan Status Non-Aktif:</strong> Apabila terdapat anggota yang mengundurkan diri atau masa berlakunya berakhir, <strong>Admin Sekretariat DPP</strong> maupun <strong>Admin DPD</strong> cukup mengubah status keanggotaan menjadi <strong><code>Non-Aktif</code></strong> melalui tombol Edit atau <em>Bulk Edit</em> (tanpa menghapus data).
+              </li>
+            </Bullets>
           ),
         },
         {
@@ -183,6 +196,19 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
             </Steps>
           ),
         },
+        {
+          q: 'Menonaktifkan Anggota vs Penghapusan Permanen Data',
+          a: (
+            <Bullets>
+              <li>
+                <strong>Anggota Mengundurkan Diri / Masa Berlaku Habis:</strong> <strong>Admin Sekretariat DPP</strong> maupun <strong>Admin DPD</strong> cukup mengubah kolom <strong>Status Keanggotaan</strong> menjadi <strong><code>Non-Aktif</code></strong> (via tombol Edit atau <em>Edit Massal</em>) tanpa menghapus data, agar riwayat keanggotaan dan verifikasi QR Code KTA tetap terlacak dengan akurat.
+              </li>
+              <li>
+                <strong>Penghapusan Permanen:</strong> Tombol hapus permanen hanya tersedia untuk <strong>Superadmin IT</strong> (<code>superadmin_dpp</code>) guna melindungi keutuhan UUID dan validitas QR Code KTA digital.
+              </li>
+            </Bullets>
+          ),
+        },
       ],
     },
     {
@@ -196,8 +222,8 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
             <Steps>
               <li>Pada tabel <strong>Data Anggota</strong>, centang kotak di sebelah kiri satu atau beberapa perusahaan (atau centang kotak di header tabel untuk memilih seluruh baris di halaman tersebut).</li>
               <li>Bilah melayang berwarna <strong>HIMKI Deep Teal</strong> akan muncul di bagian bawah layar.</li>
-              <li>Klik <strong>Edit Massal (Bulk Edit)</strong>, lalu centang hanya kolom yang ingin diubah seragam (<em>Status Keanggotaan</em>, <em>Skala Usaha</em>, <em>Wilayah DPD</em> khusus Pusat, atau <em>Masa Berlaku KTA</em>).</li>
-              <li>Untuk penghapusan massal, klik <strong>Hapus Terpilih</strong> dan ketik kata konfirmasi <code>HAPUS</code> agar tidak terjadi penghapusan tidak sengaja.</li>
+              <li>Klik <strong>Edit Massal (Bulk Edit)</strong>, lalu centang hanya kolom yang ingin diubah seragam (<em>Status Keanggotaan</em> seperti <code>Non-Aktif</code>, <em>Skala Usaha</em>, <em>Wilayah DPD</em> khusus Pusat, atau <em>Masa Berlaku KTA</em>).</li>
+              <li>Tombol <strong>Hapus Terpilih</strong> (dengan konfirmasi ketik <code>HAPUS</code>) hanya tampil dan dapat dieksekusi oleh <strong>Superadmin IT</strong> demi menjaga validitas QR Code KTA digital.</li>
             </Steps>
           ),
         },
@@ -213,11 +239,11 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
         },
         {
           q: 'Mode 2: Reset & Ganti Total Satu DPD (Wipe & Replace)',
-          roles: ['superadmin_dpp', 'admin_pusat'],
-          roleBadge: 'Khusus Pusat (DPP & Superadmin IT)',
+          roles: ['superadmin_dpp'],
+          roleBadge: 'Khusus Superadmin IT',
           a: (
             <Steps>
-              <li>Gunakan mode ini hanya bila ingin mengganti seluruh daftar anggota lama pada 1 wilayah DPD dengan file rekonsiliasi CSV terbaru.</li>
+              <li>Gunakan mode ini hanya bila ingin mengganti seluruh daftar anggota lama pada 1 wilayah DPD dengan file rekonsiliasi CSV terbaru (hanya tersedia untuk <strong>Superadmin IT</strong> karena menghapus data lama secara permanen).</li>
               <li>Pilih <strong>Mode 2: Reset &amp; Ganti Total Satu DPD</strong> di bagian atas modal Import CSV, lalu pilih <strong>Wilayah DPD tujuan</strong>.</li>
               <li>Unggah CSV, periksa pratinjau validasi, lalu ketik kata konfirmasi <code>GANTI DATA</code> untuk mengaktifkan tombol eksekusi merah.</li>
             </Steps>

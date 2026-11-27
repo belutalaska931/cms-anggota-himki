@@ -1,4 +1,4 @@
--- RPC Publik Verifikasi Keaslian KTA HIMKI (aman: tidak mengekspos email, telepon, atau nilai ekspor)
+-- RPC Publik Verifikasi Keaslian KTA HIMKI (UUID-only anti-enumerasi; tidak mengekspos email, telepon, NPWP, atau omset)
 -- Jalankan di Supabase SQL Editor.
 
 create or replace function public.verify_anggota_public(lookup_key text)
@@ -29,9 +29,7 @@ as $$
     a.created_at
   from public.anggota a
   left join public.dpd d on d.id = a.dpd_id
-  where
-    a.id::text = trim(lookup_key)
-    or lower(trim(a.nomor_anggota)) = lower(trim(lookup_key))
+  where a.id::text = trim(lookup_key)
   limit 1;
 $$;
 

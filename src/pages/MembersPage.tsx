@@ -43,12 +43,14 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const
 
 // Kolom minimal untuk tampilan tabel utama & kalkulasi skor kelengkapan (hemat Supabase egress)
 const MEMBER_LIST_COLS =
-  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, status_keanggotaan, is_ekspor, logo_url, created_at'
+  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, status_keanggotaan, is_ekspor, logo_url, created_at, tahun_berdiri, nomor_npwp, nama_owner, kategori_produk, bidang_usaha, kapasitas_container_bulan, tenaga_kerja_tetap, sertifikat_dimiliki'
 const MEMBER_LIST_COLS_FALLBACK =
   'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, status_keanggotaan, logo_url, created_at'
 const MEMBER_EXPORT_COLS =
   'id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, kota_kabupaten, alamat_lengkap, nama_pic, email_utama, telepon_pic, website_url, katalog_url, status_keanggotaan, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, logo_url'
 const MEMBER_FULL_COLS =
+  'id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, alamat_lengkap, kota_kabupaten, email_utama, telepon_pic, nama_pic, website_url, katalog_url, status_keanggotaan, logo_url, dokumen_legalitas_url, tanggal_terbit_kta, berlaku_sampai, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, created_at, status_badan_usaha, tahun_berdiri, nomor_npwp, alamat_npwp, fax_kantor, alamat_pabrik, alamat_showroom, nama_owner, no_hp_owner, omset_tahunan_idr, pasar_dalam_negeri_persen, pasar_luar_negeri_persen, bidang_usaha, produk_detail, merek_produk, kategori_produk, kebutuhan_bahan_baku, kapasitas_pcs_bulan, kapasitas_container_bulan, tenaga_kerja_tetap, tenaga_kerja_tidak_tetap, dokumen_legalitas, sertifikat_dimiliki, foto_produk_urls'
+const MEMBER_FULL_COLS_FALLBACK =
   'id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, alamat_lengkap, kota_kabupaten, email_utama, telepon_pic, nama_pic, website_url, katalog_url, status_keanggotaan, logo_url, dokumen_legalitas_url, tanggal_terbit_kta, berlaku_sampai, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, created_at'
 
 interface Filters {
@@ -78,6 +80,7 @@ export default function MembersPage() {
   const { profile } = useAuth()
   const { privacy } = useUI()
   const toast = useToast()
+  const isSuperadmin = profile?.role === 'superadmin_dpp'
   const isAdminDpd = profile?.role === 'admin_dpd'
   const lockedDpd = isAdminDpd ? (profile?.dpd_id ?? '') : ''
 
@@ -216,7 +219,7 @@ export default function MembersPage() {
     void (async () => {
       const runner = filters.completeness ? runCompletenessFilteredQuery : runPagedQuery
       let res = await runner(MEMBER_LIST_COLS)
-      if (res.error && res.error.message.toLowerCase().includes('is_ekspor')) {
+      if (res.error) {
         res = await runner(MEMBER_LIST_COLS_FALLBACK)
       }
       if (id !== reqId.current) return
@@ -354,12 +357,19 @@ export default function MembersPage() {
   const openWithFullRecord = async (m: Anggota, target: 'detail' | 'edit' | 'kta') => {
     setLoadingModalId(m.id)
     try {
-      const { data, error } = await supabase
+      let res = await supabase
         .from('anggota')
         .select(MEMBER_FULL_COLS)
         .eq('id', m.id)
         .single()
-      const fullRecord = !error && data ? (data as unknown as Anggota) : m
+      if (res.error) {
+        res = await supabase
+          .from('anggota')
+          .select(MEMBER_FULL_COLS_FALLBACK)
+          .eq('id', m.id)
+          .single()
+      }
+      const fullRecord = !res.error && res.data ? (res.data as unknown as Anggota) : m
       if (target === 'detail') setDetail(fullRecord)
       else if (target === 'edit') setFormFor(fullRecord)
       else setKtaFor(fullRecord)
@@ -371,14 +381,23 @@ export default function MembersPage() {
   const cleanupFilesByIds = async (ids: string[]) => {
     const { data } = await supabase
       .from('anggota')
-      .select('logo_url, dokumen_legalitas_url')
+      .select('logo_url, dokumen_legalitas_url, foto_produk_urls')
       .in('id', ids)
-    const targets = (data ?? []) as { logo_url: string | null; dokumen_legalitas_url: string | null }[]
+    const targets = (data ?? []) as {
+      logo_url: string | null
+      dokumen_legalitas_url: string | null
+      foto_produk_urls?: string[] | null
+    }[]
     const docPaths = targets
       .map((m) => m.dokumen_legalitas_url)
       .filter((p): p is string => Boolean(p))
-    if (docPaths.length > 0) {
-      await supabase.storage.from('himki-legalitas').remove(docPaths)
+    const dokumenPaths = docPaths.filter((p) => p.startsWith('legalitas/'))
+    const legacyPaths = docPaths.filter((p) => !p.startsWith('legalitas/'))
+    if (dokumenPaths.length > 0) {
+      await supabase.storage.from('himki-dokumen').remove(dokumenPaths)
+    }
+    if (legacyPaths.length > 0) {
+      await supabase.storage.from('himki-legalitas').remove(legacyPaths)
     }
     const marker = '/himki-logos/'
     const logoPaths = targets
@@ -390,9 +409,25 @@ export default function MembersPage() {
     if (logoPaths.length > 0) {
       await supabase.storage.from('himki-logos').remove(logoPaths)
     }
+    const produkMarker = '/himki-produk/'
+    const produkPaths = targets
+      .flatMap((m) => m.foto_produk_urls ?? [])
+      .map((u) => {
+        const i = u.indexOf(produkMarker)
+        return i >= 0 ? u.slice(i + produkMarker.length).split('?')[0] : null
+      })
+      .filter((p): p is string => Boolean(p))
+    if (produkPaths.length > 0) {
+      await supabase.storage.from('himki-produk').remove(produkPaths)
+    }
   }
 
-  const confirmDelete = async () => {
+  const handleDeleteMember = async () => {
+    if (profile?.role !== 'superadmin_dpp') {
+      toast.error('Akses ditolak. Penghapusan data anggota hanya dapat dilakukan oleh Superadmin IT.')
+      setToDelete(null)
+      return
+    }
     if (!toDelete) return
     setDeleting(true)
     await cleanupFilesByIds([toDelete.id])
@@ -409,6 +444,11 @@ export default function MembersPage() {
   }
 
   const handleBulkDelete = async () => {
+    if (profile?.role !== 'superadmin_dpp') {
+      toast.error('Akses ditolak. Penghapusan massal anggota hanya dapat dilakukan oleh Superadmin IT.')
+      setBulkDeleteConfirm(false)
+      return
+    }
     const ids = Array.from(selectedIds)
     if (ids.length === 0) return
     setBulkBusy(true)
@@ -442,7 +482,9 @@ export default function MembersPage() {
         </button>
         <button title="Lihat KTA" aria-label="Lihat KTA" disabled={busyRow} onClick={() => void openWithFullRecord(m, 'kta')} className="rounded p-2 text-[#0D6E62] hover:bg-teal-50 disabled:opacity-50 dark:text-[#2DD4BF] dark:hover:bg-[#1F3834]"><Award className="h-4 w-4" /></button>
         <button title="Edit" aria-label="Edit" disabled={busyRow} onClick={() => void openWithFullRecord(m, 'edit')} className="rounded p-2 text-navy hover:bg-navy-50 disabled:opacity-50 dark:text-gold dark:hover:bg-slate-800"><Pencil className="h-4 w-4" /></button>
-        <button title="Hapus" aria-label="Hapus" disabled={busyRow} onClick={() => setToDelete(m)} className="rounded p-2 text-red-600 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950/40"><Trash2 className="h-4 w-4" /></button>
+        {isSuperadmin && (
+          <button title="Hapus" aria-label="Hapus" disabled={busyRow} onClick={() => setToDelete(m)} className="rounded p-2 text-red-600 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950/40"><Trash2 className="h-4 w-4" /></button>
+        )}
       </div>
     )
   }
@@ -612,6 +654,11 @@ export default function MembersPage() {
                                 <span>{m.nomor_anggota}</span>
                                 <EksporBadge isEkspor={m.is_ekspor} />
                               </div>
+                              {m.kategori_produk && (
+                                <div className="mt-0.5 max-w-xs truncate text-[11px] text-slate-400" title={m.kategori_produk}>
+                                  {m.kategori_produk}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -779,19 +826,26 @@ export default function MembersPage() {
           />
         </Suspense>
       )}
-      {detail && <MemberDetailModal member={detail} dpdName={dpdName(detail.dpd_id)} onClose={() => setDetail(null)} />}
+      {detail && (
+        <MemberDetailModal
+          member={detail}
+          dpdName={dpdName(detail.dpd_id)}
+          onClose={() => setDetail(null)}
+          onOpenKta={(m) => setKtaFor(m)}
+        />
+      )}
       {ktaFor && (
         <Suspense fallback={null}>
           <KtaModal member={ktaFor} dpdName={dpdName(ktaFor.dpd_id)} onClose={() => setKtaFor(null)} />
         </Suspense>
       )}
-      {toDelete && (
+      {toDelete && isSuperadmin && (
         <ConfirmModal
           title="Hapus Anggota"
           message={`Yakin ingin menghapus "${formatCompanyName(toDelete.nama_perusahaan, toDelete.badan_usaha)}"? Tindakan ini tidak dapat dibatalkan.`}
           confirmLabel="Hapus"
           busy={deleting}
-          onConfirm={() => void confirmDelete()}
+          onConfirm={() => void handleDeleteMember()}
           onClose={() => setToDelete(null)}
         />
       )}
@@ -821,14 +875,16 @@ export default function MembersPage() {
               <Pencil className="h-3.5 w-3.5" />
               Edit Massal (Bulk Edit)
             </button>
-            <button
-              type="button"
-              onClick={() => setBulkDeleteConfirm(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Hapus Terpilih
-            </button>
+            {isSuperadmin && (
+              <button
+                type="button"
+                onClick={() => setBulkDeleteConfirm(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Hapus Terpilih
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSelectedIds(new Set())}
@@ -852,7 +908,7 @@ export default function MembersPage() {
           }}
         />
       )}
-      {bulkDeleteConfirm && (
+      {bulkDeleteConfirm && isSuperadmin && (
         <BulkDeleteModal
           count={selectedIds.size}
           busy={bulkBusy}

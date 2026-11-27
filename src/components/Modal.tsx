@@ -26,7 +26,7 @@ export default function Modal({ title, onClose, children, footer, wide }: Props)
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div
         className={`relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl dark:border dark:border-[#1F3834] dark:bg-[#132421] sm:rounded-2xl ${
-          wide ? 'sm:max-w-3xl' : 'sm:max-w-md'
+          wide ? 'sm:max-w-4xl' : 'sm:max-w-md'
         }`}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-[#1F3834]">

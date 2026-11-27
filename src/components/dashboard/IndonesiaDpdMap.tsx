@@ -513,9 +513,9 @@ export default function IndonesiaDpdMap({
                     <strong className="text-slate-900 dark:text-white">{selectedItem.badan.UD}</strong>
                   </div>
                   <div className="flex items-center justify-between rounded-lg bg-[#F7F8F6] px-2.5 py-1.5 dark:bg-[#0D1917]">
-                    <span className="truncate text-slate-600 dark:text-slate-300">Koperasi/Lain</span>
+                    <span className="truncate text-slate-600 dark:text-slate-300">Koperasi/FA/Lain</span>
                     <strong className="text-slate-900 dark:text-white">
-                      {selectedItem.badan.Koperasi + selectedItem.badan.Lainnya}
+                      {selectedItem.badan.Koperasi + selectedItem.badan.FA + selectedItem.badan.Lainnya}
                     </strong>
                   </div>
                 </div>

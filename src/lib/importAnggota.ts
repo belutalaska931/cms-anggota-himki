@@ -228,7 +228,10 @@ export function validateImportCsv(
     const raw: Record<string, string> = {}
     for (let c = 0; c < colKeys.length; c++) {
       const k = colKeys[c]
-      if (k) raw[k] = (cells[c] ?? '').trim()
+      if (k) {
+        const cleaned = (cells[c] ?? '').replace(/^'(?=[=@\t\r])/, '').trim()
+        raw[k] = cleaned
+      }
     }
 
     const errors: string[] = []
