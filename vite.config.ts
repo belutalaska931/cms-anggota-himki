@@ -7,6 +7,8 @@ export default defineConfig({
     pure: ['console.log', 'console.debug', 'console.info'],
   },
   build: {
+    sourcemap: false,
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -28,6 +30,9 @@ export default defineConfig({
           }
           if (id.includes('lucide-react')) {
             return 'vendor-icons'
+          }
+          if (id.includes('qrcode.react')) {
+            return 'vendor-qrcode'
           }
           if (id.includes('react-dom') || id.includes('react-router') || id.includes('/react/')) {
             return 'vendor-react'

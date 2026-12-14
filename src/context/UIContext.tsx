@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useTheme } from './ThemeContext'
 
 interface UIContextValue {
   dark: boolean
@@ -13,7 +14,6 @@ interface UIContextValue {
 const UIContext = createContext<UIContextValue | undefined>(undefined)
 
 // Hanya preferensi antarmuka (UI) yang disimpan di localStorage — tidak ada data sensitif anggota/akun.
-const THEME_KEY = 'himki_cms_theme'
 const PRIVACY_KEY = 'himki_cms_privacy'
 const SIDEBAR_KEY = 'himki_cms_sidebar_collapsed'
 
@@ -34,16 +34,11 @@ function safeSet(key: string, value: string): void {
 }
 
 export function UIProvider({ children }: { children: ReactNode }) {
-  const [dark, setDark] = useState<boolean>(() => safeGet(THEME_KEY, 'himki-theme') === 'dark')
+  const { isDark, cycleThemeMode } = useTheme()
   const [privacy, setPrivacy] = useState<boolean>(() => safeGet(PRIVACY_KEY) === '1')
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
     () => safeGet(SIDEBAR_KEY, 'himki-sidebar-collapsed') === '1',
   )
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-    safeSet(THEME_KEY, dark ? 'dark' : 'light')
-  }, [dark])
 
   useEffect(() => {
     document.body.classList.toggle('privacy-on', privacy)
@@ -54,13 +49,19 @@ export function UIProvider({ children }: { children: ReactNode }) {
     safeSet(SIDEBAR_KEY, sidebarCollapsed ? '1' : '0')
   }, [sidebarCollapsed])
 
-  const toggleDark = useCallback(() => setDark((v) => !v), [])
   const togglePrivacy = useCallback(() => setPrivacy((v) => !v), [])
   const toggleSidebar = useCallback(() => setSidebarCollapsed((v) => !v), [])
 
   const value = useMemo(
-    () => ({ dark, toggleDark, privacy, togglePrivacy, sidebarCollapsed, toggleSidebar }),
-    [dark, toggleDark, privacy, togglePrivacy, sidebarCollapsed, toggleSidebar],
+    () => ({
+      dark: isDark,
+      toggleDark: cycleThemeMode,
+      privacy,
+      togglePrivacy,
+      sidebarCollapsed,
+      toggleSidebar,
+    }),
+    [isDark, cycleThemeMode, privacy, togglePrivacy, sidebarCollapsed, toggleSidebar],
   )
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>
 }

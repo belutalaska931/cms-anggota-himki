@@ -12,42 +12,11 @@ import ExportersTableWidget from '../components/dashboard/ExportersTableWidget'
 import type { ExporterRow } from '../components/dashboard/ExportersTableWidget'
 import RecentActivityWidget from '../components/dashboard/RecentActivityWidget'
 import { calculateMemberCompleteness } from '../utils/completeness'
-import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { useDataCache } from '../context/DataCacheContext'
 import { useUI } from '../context/UIContext'
-import { useToast } from '../context/ToastContext'
 import { SKALA_USAHA } from '../types/anggota'
-import type { Anggota, BadanUsaha, SkalaUsaha, StatusKeanggotaan } from '../types/anggota'
-import type { Dpd } from '../types'
-
-interface SummaryRow {
-  id: string
-  nomor_anggota: string
-  nama_perusahaan: string
-  dpd_id: string
-  badan_usaha: BadanUsaha
-  skala_usaha: SkalaUsaha
-  status_keanggotaan: StatusKeanggotaan
-  kota_kabupaten: string
-  alamat_lengkap: string
-  nama_pic: string
-  telepon_pic: string
-  email_utama: string
-  website_url: string | null
-  katalog_url: string | null
-  logo_url: string | null
-  is_ekspor?: boolean | null
-  negara_tujuan_ekspor?: string[] | null
-  nilai_ekspor_usd?: number | null
-  tahun_berdiri?: number | null
-  nomor_npwp?: string | null
-  nama_owner?: string | null
-  kategori_produk?: string | null
-  bidang_usaha?: Anggota['bidang_usaha']
-  kapasitas_container_bulan?: number | null
-  tenaga_kerja_tetap?: number | null
-  sertifikat_dimiliki?: string[] | null
-}
+import type { BadanUsaha, SkalaUsaha } from '../types/anggota'
 
 // Palet Grafik Resmi HIMKI: Deep Teal, Warm Teak Gold, Sage Green, & Terracotta Wood
 const SKALA_COLORS_LIGHT: Record<SkalaUsaha, string> = {
@@ -87,110 +56,34 @@ function shortenDpdName(name: string): string {
   return cleaned.length > 18 ? `${cleaned.slice(0, 17)}…` : cleaned || name
 }
 
-async function fetchAllSummaryRows(lockedDpd: string): Promise<SummaryRow[]> {
-  const pageSize = 1000
-  const all: SummaryRow[] = []
-  let from = 0
-  let colTier: 2 | 1 | 0 = 2
-  const COL_SETS: Record<2 | 1 | 0, string> = {
-    2: 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, tahun_berdiri, nomor_npwp, nama_owner, kategori_produk, bidang_usaha, kapasitas_container_bulan, tenaga_kerja_tetap, sertifikat_dimiliki',
-    1: 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd',
-    0: 'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url',
-  }
-  while (true) {
-    let q = supabase.from('anggota').select(COL_SETS[colTier]).range(from, from + pageSize - 1)
-    if (lockedDpd) q = q.eq('dpd_id', lockedDpd)
-    const { data, error } = await q
-    if (error) {
-      if (from === 0 && colTier > 0) {
-        colTier = (colTier - 1) as 1 | 0
-        continue
-      }
-      throw error
-    }
-    const batch = (data ?? []) as unknown as SummaryRow[]
-    all.push(...batch)
-    if (batch.length < pageSize) break
-    from += pageSize
-  }
-  return all
-}
-
-async function fetchRecentMembers(lockedDpd: string): Promise<Anggota[]> {
-  const buildBase = (withUpdatedAt: boolean) => {
-    const cols = withUpdatedAt
-      ? 'id, nomor_anggota, nama_perusahaan, badan_usaha, dpd_id, status_keanggotaan, logo_url, created_at, updated_at'
-      : 'id, nomor_anggota, nama_perusahaan, badan_usaha, dpd_id, status_keanggotaan, logo_url, created_at'
-    let q = supabase.from('anggota').select(cols)
-    if (lockedDpd) q = q.eq('dpd_id', lockedDpd)
-    return q
-  }
-
-  // Prioritaskan urutan updated_at, fallback otomatis ke created_at bila kolom updated_at belum ada di skema DB
-  const primary = await buildBase(true).order('updated_at', { ascending: false, nullsFirst: false }).limit(5)
-  if (!primary.error) return (primary.data ?? []) as unknown as Anggota[]
-
-  const secondary = await buildBase(false).order('created_at', { ascending: false, nullsFirst: false }).limit(5)
-  if (!secondary.error) return (secondary.data ?? []) as unknown as Anggota[]
-
-  const fallback = await buildBase(false).limit(5)
-  if (fallback.error) throw fallback.error
-  return (fallback.data ?? []) as unknown as Anggota[]
-}
-
 export default function DashboardPage() {
   const { profile } = useAuth()
   const { dark } = useUI()
-  const toast = useToast()
+  const { anggotaList, dpdList, loading, refreshing, hasData, ensureFresh, invalidateAndRefetch } = useDataCache()
 
   const isAdminDpd = profile?.role === 'admin_dpd'
   const lockedDpd = isAdminDpd ? (profile?.dpd_id ?? '') : ''
 
-  const [dpds, setDpds] = useState<Dpd[]>([])
-  const [summaryRows, setSummaryRows] = useState<SummaryRow[]>([])
-  const [recentMembers, setRecentMembers] = useState<Anggota[]>([])
   const [selectedDpdId, setSelectedDpdId] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
-
-  const loadDashboard = useCallback(
-    async (isManual = false) => {
-      if (!profile) return
-      if (isAdminDpd && !lockedDpd) {
-        setSummaryRows([])
-        setRecentMembers([])
-        setLoading(false)
-        return
-      }
-      if (isManual) setRefreshing(true)
-      else setLoading(true)
-
-      try {
-        const [dpdRes, rows, recent] = await Promise.all([
-          supabase.from('dpd').select('id, name').order('name'),
-          fetchAllSummaryRows(lockedDpd),
-          fetchRecentMembers(lockedDpd),
-        ])
-        if (dpdRes.error) throw dpdRes.error
-        setDpds((dpdRes.data ?? []) as Dpd[])
-        setSummaryRows(rows)
-        setRecentMembers(recent)
-      } catch (e) {
-        toast.error(`Gagal memuat analitik dashboard: ${e instanceof Error ? e.message : 'Terjadi kesalahan'}`)
-      } finally {
-        setLoading(false)
-        setRefreshing(false)
-      }
-    },
-    [profile, isAdminDpd, lockedDpd, toast],
-  )
 
   useEffect(() => {
-    void loadDashboard(false)
-  }, [loadDashboard])
+    ensureFresh()
+  }, [ensureFresh])
 
-  const dpdMap = useMemo(() => new Map(dpds.map((d) => [d.id, d.name])), [dpds])
+  const showSkeleton = loading && !hasData
+
+  const dpdMap = useMemo(() => new Map(dpdList.map((d) => [d.id, d.name])), [dpdList])
   const dpdName = useCallback((id: string) => dpdMap.get(id) ?? 'DPD Tidak Diketahui', [dpdMap])
+
+  const recentMembers = useMemo(() => {
+    return [...anggotaList]
+      .sort((a, b) => {
+        const ta = new Date(a.updated_at ?? a.created_at ?? 0).getTime()
+        const tb = new Date(b.updated_at ?? b.created_at ?? 0).getTime()
+        return tb - ta
+      })
+      .slice(0, 5)
+  }, [anggotaList])
 
   const stats = useMemo(() => {
     let active = 0
@@ -226,7 +119,7 @@ export default function DashboardPage() {
         badan: Record<BadanUsaha, number>
       }
     >()
-    for (const d of dpds) {
+    for (const d of dpdList) {
       if (!lockedDpd || d.id === lockedDpd) {
         perDpd.set(d.id, {
           total: 0,
@@ -239,7 +132,7 @@ export default function DashboardPage() {
       }
     }
 
-    for (const r of summaryRows) {
+    for (const r of anggotaList) {
       if (r.status_keanggotaan === 'Aktif') active++
       else if (r.status_keanggotaan === 'Pending Verifikasi') pending++
 
@@ -266,7 +159,7 @@ export default function DashboardPage() {
       perDpd.set(r.dpd_id, bucket)
     }
 
-    const total = summaryRows.length
+    const total = anggotaList.length
 
     const dpdChart: DpdStatItem[] = Array.from(perDpd.entries())
       .map(([id, c]) => {
@@ -290,8 +183,8 @@ export default function DashboardPage() {
     // Filter dinamis untuk grafik komposisi & tabel eksportir mengikuti pin peta (khusus superadmin/admin_pusat)
     const activeScopedRows =
       !isAdminDpd && selectedDpdId
-        ? summaryRows.filter((r) => r.dpd_id === selectedDpdId)
-        : summaryRows
+        ? anggotaList.filter((r) => r.dpd_id === selectedDpdId)
+        : anggotaList
 
     const scopedSkala = emptySkala()
     const scopedBadan = emptyBadan()
@@ -350,7 +243,7 @@ export default function DashboardPage() {
 
     const eksporSlices: DonutSlice[] = [
       { name: 'Eksportir', value: eksportirCount, color: dark ? '#2DD4BF' : '#0D6E62' },
-      { name: 'Pasar Lokal', value: lokalCount, color: dark ? '#D4A338' : '#D4A338' },
+      { name: 'Pasar Lokal', value: lokalCount, color: '#D4A338' },
     ]
 
     const averageCompleteness =
@@ -374,7 +267,7 @@ export default function DashboardPage() {
       completeCount,
       incompleteCount,
     }
-  }, [summaryRows, dpds, dpdMap, lockedDpd, isAdminDpd, selectedDpdId, dark])
+  }, [anggotaList, dpdList, dpdMap, lockedDpd, isAdminDpd, selectedDpdId, dark])
 
   const badanSlices: DonutSlice[] = useMemo(
     () =>
@@ -388,7 +281,7 @@ export default function DashboardPage() {
 
   const scopeLabel = isAdminDpd
     ? `Wilayah ${profile?.dpd?.name ?? (lockedDpd ? dpdName(lockedDpd) : 'DPD')}`
-    : `Cakupan Nasional (${dpds.length || 18} DPD)`
+    : `Cakupan Nasional (${dpdList.length || 18} DPD)`
 
   return (
     <div className="space-y-6">
@@ -399,8 +292,8 @@ export default function DashboardPage() {
         />
         <button
           type="button"
-          onClick={() => void loadDashboard(true)}
-          disabled={loading || refreshing}
+          onClick={() => void invalidateAndRefetch()}
+          disabled={showSkeleton || refreshing}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834]"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-gold' : ''}`} />
@@ -422,7 +315,7 @@ export default function DashboardPage() {
         ukm={stats.ukm}
         pending={stats.pending}
         scopeLabel={scopeLabel}
-        loading={loading}
+        loading={showSkeleton}
       />
 
       {/* 1b. Widget Skor Kelengkapan Data Anggota */}
@@ -432,7 +325,7 @@ export default function DashboardPage() {
         incompleteCount={stats.incompleteCount}
         total={stats.scopedTotal}
         scopeLabel={!isAdminDpd && selectedDpdId ? dpdName(selectedDpdId) : scopeLabel}
-        loading={loading}
+        loading={showSkeleton}
       />
 
       {/* 2. Peta Sebaran 18 DPD + Diagram Batang Vertikal (Khusus Superadmin IT & Admin Sekretariat DPP) */}
@@ -445,11 +338,11 @@ export default function DashboardPage() {
             totalPending={stats.pending}
             selectedDpdId={selectedDpdId}
             onSelectDpd={setSelectedDpdId}
-            loading={loading}
+            loading={showSkeleton}
           />
           <DpdBarChart
             data={stats.dpdChart}
-            loading={loading}
+            loading={showSkeleton}
             selectedDpdId={selectedDpdId}
             onSelectDpd={setSelectedDpdId}
           />
@@ -464,7 +357,7 @@ export default function DashboardPage() {
         totalEksporUsd={stats.totalEksporUsd}
         scopeBadge={!isAdminDpd && selectedDpdId ? dpdName(selectedDpdId) : scopeLabel}
         total={stats.scopedTotal}
-        loading={loading}
+        loading={showSkeleton}
       />
 
       {/* 4. Widget Tabel Ringkasan Rincian Anggota Eksportir */}
@@ -473,11 +366,11 @@ export default function DashboardPage() {
         dpdName={dpdName}
         scopeLabel={!isAdminDpd && selectedDpdId ? dpdName(selectedDpdId) : scopeLabel}
         totalUsd={stats.totalEksporUsd}
-        loading={loading}
+        loading={showSkeleton}
       />
 
       {/* 5. Widget 5 Aktivitas Anggota Terbaru */}
-      <RecentActivityWidget items={recentMembers} dpdName={dpdName} loading={loading} />
+      <RecentActivityWidget items={recentMembers} dpdName={dpdName} loading={showSkeleton} />
     </div>
   )
 }

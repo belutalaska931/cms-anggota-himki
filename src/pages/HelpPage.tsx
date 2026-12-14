@@ -419,7 +419,7 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
                 Buka menu <strong>Tata Kelola 18 DPD</strong> di sidebar untuk memantau scorecard seluruh 18 DPD secara terpusat.
               </li>
               <li>
-                <strong>Hak Akses:</strong> <strong>Superadmin IT</strong> dan <strong>Admin Sekretariat DPP</strong> dapat melihat sekaligus mengedit data seluruh 18 DPD. <strong>Admin DPD</strong> melihat ringkasan nasional dan dapat mengedit profil, aset showroom, serta program milik <strong>DPD wilayahnya sendiri</strong> (ditandai badge <em>Wilayah Anda</em>).
+                <strong>Hak Akses:</strong> <strong>Superadmin IT</strong> dan <strong>Admin Sekretariat DPP</strong> dapat melihat sekaligus mengedit data seluruh 18 DPD. <strong>Admin DPD</strong> melihat kokpit terisolasi <strong>Tata Kelola DPD Saya</strong> khusus wilayahnya sendiri untuk mengelola profil SK, aset showroom, dan program daerah secara langsung.
               </li>
               <li>
                 <strong>Formula Health Score (0–100%):</strong> Dihitung otomatis dari data riil — <strong>40%</strong> rata-rata kelengkapan data anggota DPD tersebut, <strong>30%</strong> kelengkapan profil SK (Ketua DPD, Nomor SK, Masa Bakti, Alamat Sekretariat), dan <strong>30%</strong> keaktifan organisasi (anggota aktif &gt; 0 &amp; memiliki aset showroom atau program daerah).

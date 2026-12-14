@@ -27,7 +27,7 @@ export default function BottomNav() {
           }
         >
           <Icon className="h-5 w-5" />
-          {shortLabel[to] ?? label}
+          {to === '/dpd-governance' && profile.role === 'admin_dpd' ? 'DPD Saya' : (shortLabel[to] ?? label)}
         </NavLink>
       ))}
     </nav>

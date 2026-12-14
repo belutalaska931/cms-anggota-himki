@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -17,10 +17,9 @@ import {
 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import DpdDetailModal from '../components/dpd/DpdDetailModal'
-import { supabase } from '../lib/supabase'
+import OwnDpdCockpit from '../components/dpd/OwnDpdCockpit'
 import { formatIdDate, parseDateOnly } from '../lib/kta'
 import { calculateMemberCompleteness } from '../utils/completeness'
-import type { CompletenessInput } from '../utils/completeness'
 import {
   calculateDpdHealthScore,
   getMusdaStatus,
@@ -29,23 +28,8 @@ import {
 } from '../utils/dpdGovernance'
 import type { DpdHealthBreakdown, MusdaLevel, MusdaStatusInfo } from '../utils/dpdGovernance'
 import { useAuth } from '../context/AuthContext'
-import { useToast } from '../context/ToastContext'
+import { useDataCache } from '../context/DataCacheContext'
 import type { DpdGovernance } from '../types'
-import type { StatusKeanggotaan } from '../types/anggota'
-
-const DPD_GOV_COLS =
-  'id, name, ketua_dpd, sekretaris_dpd, alamat_sekretariat, email_sekretariat, telepon_sekretariat, nomor_sk, tanggal_sk, masa_bakti_selesai, aset_showroom, program_daerah'
-
-const MEMBER_SCORE_COLS =
-  'id, dpd_id, status_keanggotaan, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, tahun_berdiri, nomor_npwp, nama_owner, kategori_produk, bidang_usaha, kapasitas_container_bulan, tenaga_kerja_tetap, sertifikat_dimiliki'
-const MEMBER_SCORE_COLS_FALLBACK =
-  'id, dpd_id, status_keanggotaan, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url'
-
-interface MemberScoreRow extends CompletenessInput {
-  id: string
-  dpd_id: string
-  status_keanggotaan: StatusKeanggotaan
-}
 
 interface EnrichedDpd {
   dpd: DpdGovernance
@@ -61,34 +45,6 @@ interface EnrichedDpd {
 }
 
 type SortKey = 'musda' | 'health_desc' | 'health_asc' | 'name' | 'members_desc'
-
-async function fetchMembersForScoring(): Promise<MemberScoreRow[]> {
-  const batchSize = 1000
-  const all: MemberScoreRow[] = []
-  let from = 0
-  let useFallback = false
-
-  while (true) {
-    const cols = useFallback ? MEMBER_SCORE_COLS_FALLBACK : MEMBER_SCORE_COLS
-    const { data, error } = await supabase
-      .from('anggota')
-      .select(cols)
-      .range(from, from + batchSize - 1)
-
-    if (error) {
-      if (from === 0 && !useFallback) {
-        useFallback = true
-        continue
-      }
-      throw error
-    }
-    const batch = (data ?? []) as unknown as MemberScoreRow[]
-    all.push(...batch)
-    if (batch.length < batchSize) break
-    from += batchSize
-  }
-  return all
-}
 
 function MusdaBadge({ info }: { info: MusdaStatusInfo }) {
   const styles: Record<MusdaLevel, string> = {
@@ -150,62 +106,36 @@ function HealthBar({ health }: { health: DpdHealthBreakdown }) {
 
 export default function DpdGovernancePage() {
   const { profile } = useAuth()
-  const toast = useToast()
+  const {
+    anggotaList,
+    dpdList,
+    dpdSchemaPending,
+    loading,
+    refreshing,
+    hasData,
+    ensureFresh,
+    invalidateAndRefetch,
+    updateCachedDpd,
+  } = useDataCache()
 
+  const isAdminDpd = profile?.role === 'admin_dpd'
   const isCentral = profile?.role === 'superadmin_dpp' || profile?.role === 'admin_pusat'
-  const ownDpdId = profile?.role === 'admin_dpd' ? (profile.dpd_id ?? null) : null
-
-  const [dpds, setDpds] = useState<DpdGovernance[]>([])
-  const [members, setMembers] = useState<MemberScoreRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
-  const [schemaPending, setSchemaPending] = useState(false)
+  const ownDpdId = isAdminDpd ? (profile?.dpd_id ?? null) : null
 
   const [search, setSearch] = useState('')
   const [musdaFilter, setMusdaFilter] = useState<'' | MusdaLevel | 'attention'>('')
   const [sortBy, setSortBy] = useState<SortKey>('musda')
   const [selected, setSelected] = useState<EnrichedDpd | null>(null)
 
-  const loadData = useCallback(
-    async (isManual = false) => {
-      if (!profile) return
-      if (isManual) setRefreshing(true)
-      else setLoading(true)
-
-      try {
-        const dpdPrimary = await supabase.from('dpd').select(DPD_GOV_COLS).order('name')
-        let dpdRows: DpdGovernance[] = []
-
-        if (dpdPrimary.error) {
-          const dpdFallback = await supabase.from('dpd').select('id, name').order('name')
-          if (dpdFallback.error) throw dpdFallback.error
-          dpdRows = (dpdFallback.data ?? []) as DpdGovernance[]
-          setSchemaPending(true)
-        } else {
-          dpdRows = (dpdPrimary.data ?? []) as unknown as DpdGovernance[]
-          setSchemaPending(false)
-        }
-
-        const memberRows = await fetchMembersForScoring()
-        setDpds(dpdRows)
-        setMembers(memberRows)
-      } catch (e) {
-        toast.error(`Gagal memuat data tata kelola DPD: ${e instanceof Error ? e.message : 'Terjadi kesalahan'}`)
-      } finally {
-        setLoading(false)
-        setRefreshing(false)
-      }
-    },
-    [profile, toast],
-  )
-
   useEffect(() => {
-    void loadData(false)
-  }, [loadData])
+    ensureFresh()
+  }, [ensureFresh])
+
+  const showSkeleton = loading && !hasData
 
   const enriched = useMemo<EnrichedDpd[]>(() => {
     const memberAgg = new Map<string, { total: number; active: number; compSum: number }>()
-    for (const m of members) {
+    for (const m of anggotaList) {
       const bucket = memberAgg.get(m.dpd_id) ?? { total: 0, active: 0, compSum: 0 }
       bucket.total++
       if (m.status_keanggotaan === 'Aktif') bucket.active++
@@ -214,7 +144,7 @@ export default function DpdGovernancePage() {
     }
 
     const now = new Date()
-    return dpds.map((dpd) => {
+    return dpdList.map((dpd) => {
       const agg = memberAgg.get(dpd.id) ?? { total: 0, active: 0, compSum: 0 }
       const avgMemberCompleteness = agg.total > 0 ? Math.round(agg.compSum / agg.total) : 0
       const asetCount = normalizeAsetShowroom(dpd.aset_showroom).length
@@ -237,7 +167,12 @@ export default function DpdGovernancePage() {
         isOwnDpd,
       }
     })
-  }, [dpds, members, isCentral, ownDpdId])
+  }, [dpdList, anggotaList, isCentral, ownDpdId])
+
+  const ownEnriched = useMemo(() => {
+    if (!isAdminDpd) return null
+    return enriched.find((e) => e.dpd.id === ownDpdId) ?? enriched[0] ?? null
+  }, [enriched, isAdminDpd, ownDpdId])
 
   const kpi = useMemo(() => {
     const totalDpd = enriched.length
@@ -292,9 +227,7 @@ export default function DpdGovernancePage() {
     })
 
     return [...list].sort((a, b) => {
-      // Pin wilayah milik Admin DPD di baris paling atas saat tampilan default
       if (sortBy === 'musda') {
-        if (a.isOwnDpd !== b.isOwnDpd) return a.isOwnDpd ? -1 : 1
         if (a.musda.sortRank !== b.musda.sortRank) return a.musda.sortRank - b.musda.sortRank
         if (a.musda.daysRemaining !== null && b.musda.daysRemaining !== null) {
           return a.musda.daysRemaining - b.musda.daysRemaining
@@ -308,13 +241,80 @@ export default function DpdGovernancePage() {
     })
   }, [enriched, search, musdaFilter, sortBy])
 
-  const ownEnriched = useMemo(() => enriched.find((e) => e.isOwnDpd) ?? null, [enriched])
-
   const handleSavedDpd = (updated: DpdGovernance) => {
-    setDpds((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
+    updateCachedDpd(updated)
     setSelected(null)
+    void invalidateAndRefetch()
   }
 
+  // ==================== TAMPILAN TERISOLASI KHUSUS ADMIN DPD ====================
+  if (isAdminDpd) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <PageHeader
+            title="Tata Kelola DPD Saya"
+            subtitle="Kokpit manajemen khusus wilayah DPD Anda — kelola profil SK, alarm Musda, aset showroom, dan program pembinaan daerah."
+          />
+          <button
+            type="button"
+            onClick={() => void invalidateAndRefetch()}
+            disabled={showSkeleton || refreshing}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834]"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-gold' : ''}`} />
+            Muat Ulang Data
+          </button>
+        </div>
+
+        {dpdSchemaPending && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <strong>Kolom Tata Kelola DPD belum terpasang di Supabase.</strong> Jalankan migrasi{' '}
+            <code className="rounded bg-white/80 px-1.5 py-0.5 font-mono dark:bg-black/30">
+              supabase/migrations/2026_governance_phase1.sql
+            </code>{' '}
+            di Supabase SQL Editor.
+          </div>
+        )}
+
+        {showSkeleton ? (
+          <div className="card flex items-center justify-center p-12">
+            <Loader2 className="h-6 w-6 animate-spin text-gold" />
+          </div>
+        ) : !ownDpdId || !ownEnriched ? (
+          <div className="card p-8 text-center text-sm text-amber-800 dark:text-amber-200">
+            Akun Admin DPD Anda belum terhubung ke wilayah DPD manapun. Hubungi DPP untuk penugasan wilayah.
+          </div>
+        ) : (
+          <OwnDpdCockpit
+            dpd={ownEnriched.dpd}
+            totalMembers={ownEnriched.totalMembers}
+            activeMembers={ownEnriched.activeMembers}
+            avgMemberCompleteness={ownEnriched.avgMemberCompleteness}
+            onOpenEditProfilSk={() => setSelected(ownEnriched)}
+            onUpdated={(updated) => {
+              updateCachedDpd(updated)
+              void invalidateAndRefetch()
+            }}
+          />
+        )}
+
+        {selected && (
+          <DpdDetailModal
+            dpd={selected.dpd}
+            canEdit={true}
+            avgMemberCompleteness={selected.avgMemberCompleteness}
+            totalMembers={selected.totalMembers}
+            activeMembers={selected.activeMembers}
+            onClose={() => setSelected(null)}
+            onSaved={handleSavedDpd}
+          />
+        )}
+      </div>
+    )
+  }
+
+  // ==================== TAMPILAN NASIONAL 18 DPD (SUPERADMIN & ADMIN PUSAT) ====================
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -322,30 +322,18 @@ export default function DpdGovernancePage() {
           title="Tata Kelola 18 DPD"
           subtitle="Scorecard kesehatan organisasi, tracker masa bakti SK & alert Musda, direktori aset showroom, dan program daerah 18 DPD HIMKI."
         />
-        <div className="flex flex-wrap items-center gap-2">
-          {ownEnriched && (
-            <button
-              type="button"
-              onClick={() => setSelected(ownEnriched)}
-              className="btn-primary text-xs"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              Kelola {ownEnriched.dpd.name}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => void loadData(true)}
-            disabled={loading || refreshing}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834]"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-gold' : ''}`} />
-            Muat Ulang
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => void invalidateAndRefetch()}
+          disabled={showSkeleton || refreshing}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834]"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-gold' : ''}`} />
+          Muat Ulang Data
+        </button>
       </div>
 
-      {schemaPending && (
+      {dpdSchemaPending && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
           <strong>Kolom Tata Kelola DPD belum terpasang di Supabase.</strong> Jalankan file migrasi{' '}
           <code className="rounded bg-white/80 px-1.5 py-0.5 font-mono dark:bg-black/30">
@@ -366,7 +354,7 @@ export default function DpdGovernancePage() {
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold text-slate-900 dark:text-white">
-              {loading ? '—' : kpi.skAktif}
+              {showSkeleton ? '—' : kpi.skAktif}
             </span>
             <span className="text-xs font-medium text-slate-500">/ {kpi.totalDpd || 18} DPD</span>
           </div>
@@ -406,7 +394,7 @@ export default function DpdGovernancePage() {
                     : 'text-slate-900 dark:text-white'
               }`}
             >
-              {loading ? '—' : kpi.needsMusda}
+              {showSkeleton ? '—' : kpi.needsMusda}
             </span>
             <span className="text-xs text-slate-500">DPD (&lt; 6 bln / habis)</span>
           </div>
@@ -426,7 +414,7 @@ export default function DpdGovernancePage() {
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold text-[#08473F] dark:text-[#2DD4BF]">
-              {loading ? '—' : `${kpi.avgHealth}%`}
+              {showSkeleton ? '—' : `${kpi.avgHealth}%`}
             </span>
             <span className="text-xs text-slate-500">Nasional</span>
           </div>
@@ -449,7 +437,7 @@ export default function DpdGovernancePage() {
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold text-slate-900 dark:text-white">
-              {loading ? '—' : kpi.totalAssets}
+              {showSkeleton ? '—' : kpi.totalAssets}
             </span>
             <span className="text-xs text-slate-500">aset di {kpi.dpdWithAssets} DPD</span>
           </div>
@@ -460,7 +448,7 @@ export default function DpdGovernancePage() {
       </div>
 
       {/* Countdown Alert Banner bila ada DPD yang perlu Musda */}
-      {!loading && kpi.urgentList.length > 0 && (
+      {!showSkeleton && kpi.urgentList.length > 0 && (
         <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-900/60 dark:bg-rose-950/30">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
@@ -532,7 +520,7 @@ export default function DpdGovernancePage() {
       </div>
 
       {/* Scorecard 18 DPD */}
-      {loading ? (
+      {showSkeleton ? (
         <div className="card flex items-center justify-center p-12">
           <Loader2 className="h-6 w-6 animate-spin text-gold" />
         </div>
@@ -562,9 +550,7 @@ export default function DpdGovernancePage() {
                     <tr
                       key={item.dpd.id}
                       onClick={() => setSelected(item)}
-                      className={`cursor-pointer transition hover:bg-slate-50 dark:hover:bg-[#1F3834]/40 ${
-                        item.isOwnDpd ? 'bg-teal-50/40 dark:bg-teal-500/10' : ''
-                      }`}
+                      className="cursor-pointer transition hover:bg-slate-50 dark:hover:bg-[#1F3834]/40"
                     >
                       <td className="px-4 py-3.5">
                         <div className="flex items-start gap-2.5">
@@ -572,14 +558,7 @@ export default function DpdGovernancePage() {
                             <Building2 className="h-4 w-4" />
                           </div>
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
-                              <span>{item.dpd.name}</span>
-                              {item.isOwnDpd && (
-                                <span className="rounded-full bg-[#D4A338] px-2 py-0.5 text-[10px] font-bold text-[#08473F]">
-                                  Wilayah Anda
-                                </span>
-                              )}
-                            </div>
+                            <div className="font-semibold text-slate-900 dark:text-white">{item.dpd.name}</div>
                             <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                               Ketua: <strong className="font-medium text-slate-700 dark:text-slate-200">{item.dpd.ketua_dpd || 'Belum diisi'}</strong>
                             </div>
@@ -663,20 +642,11 @@ export default function DpdGovernancePage() {
                 <div
                   key={item.dpd.id}
                   onClick={() => setSelected(item)}
-                  className={`card cursor-pointer space-y-3 p-4 transition active:scale-[0.99] ${
-                    item.isOwnDpd ? 'ring-2 ring-[#D4A338]' : ''
-                  }`}
+                  className="card cursor-pointer space-y-3 p-4 transition active:scale-[0.99]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="flex flex-wrap items-center gap-1.5 font-bold text-slate-900 dark:text-white">
-                        <span>{item.dpd.name}</span>
-                        {item.isOwnDpd && (
-                          <span className="rounded-full bg-[#D4A338] px-2 py-0.5 text-[10px] font-bold text-[#08473F]">
-                            Wilayah Anda
-                          </span>
-                        )}
-                      </div>
+                      <div className="font-bold text-slate-900 dark:text-white">{item.dpd.name}</div>
                       <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                         Ketua: {item.dpd.ketua_dpd || 'Belum diisi'}
                       </div>
@@ -715,9 +685,7 @@ export default function DpdGovernancePage() {
                         {endDate ? ` (${formatIdDate(endDate)})` : ''}
                       </span>
                     </div>
-                    <span className="font-semibold text-[#0D6E62] dark:text-[#2DD4BF]">
-                      {item.canEdit ? 'Kelola →' : 'Detail →'}
-                    </span>
+                    <span className="font-semibold text-[#0D6E62] dark:text-[#2DD4BF]">Kelola →</span>
                   </div>
                 </div>
               )

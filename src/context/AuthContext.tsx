@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { clearAllDataCaches } from './DataCacheContext'
 import type { Profile } from '../types'
 
 interface AuthContextValue {
@@ -111,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const signOut = useCallback(async () => {
+    clearAllDataCaches()
     await supabase.auth.signOut()
     setSession(null)
     setProfile(null)
