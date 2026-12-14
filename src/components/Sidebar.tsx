@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { ChevronsLeft, ChevronsRight, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { useDataCache } from '../context/DataCacheContext'
 import { useUI } from '../context/UIContext'
 import { itemsForRole } from './navItems'
 import Logo from './Logo'
@@ -12,27 +13,51 @@ interface Props {
 
 function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const { profile } = useAuth()
+  const { activeTiketCount } = useDataCache()
   if (!profile) return null
   return (
     <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-      {itemsForRole(profile.role).map(({ to, label, icon: Icon }) => (
-        <NavLink
-          key={to}
-          to={to}
-          onClick={onNavigate}
-          title={collapsed ? label : undefined}
-          className={({ isActive }) =>
-            `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-              isActive
-                ? 'bg-[#D4A338] font-semibold text-[#08473F] shadow-sm'
-                : 'text-teal-50/85 hover:bg-white/10 hover:text-white'
-            } ${collapsed ? 'justify-center' : ''}`
-          }
-        >
-          <Icon className="h-5 w-5 shrink-0" />
-          {!collapsed && <span className="truncate">{label}</span>}
-        </NavLink>
-      ))}
+      {itemsForRole(profile.role).map(({ to, label, icon: Icon }) => {
+        const showBadge = to === '/helpdesk' && activeTiketCount > 0
+        return (
+          <NavLink
+            key={to}
+            to={to}
+            onClick={onNavigate}
+            title={collapsed ? (showBadge ? `${label} (${activeTiketCount} aktif)` : label) : undefined}
+            className={({ isActive }) =>
+              `relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                isActive
+                  ? 'bg-[#D4A338] font-semibold text-[#08473F] shadow-sm'
+                  : 'text-teal-50/85 hover:bg-white/10 hover:text-white'
+              } ${collapsed ? 'justify-center' : ''}`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <span className="relative shrink-0">
+                  <Icon className="h-5 w-5" />
+                  {collapsed && showBadge && (
+                    <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-[#08473F]">
+                      {activeTiketCount > 99 ? '99+' : activeTiketCount}
+                    </span>
+                  )}
+                </span>
+                {!collapsed && <span className="flex-1 truncate">{label}</span>}
+                {!collapsed && showBadge && (
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      isActive ? 'bg-[#08473F] text-[#F7E9C4]' : 'bg-rose-500 text-white'
+                    }`}
+                  >
+                    {activeTiketCount > 99 ? '99+' : activeTiketCount}
+                  </span>
+                )}
+              </>
+            )}
+          </NavLink>
+        )
+      })}
     </nav>
   )
 }

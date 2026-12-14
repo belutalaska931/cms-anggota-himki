@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Landmark,
   Layers,
+  LifeBuoy,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
@@ -107,6 +108,29 @@ function buildMemberTabs(): GuideTab[] {
                 Jika perusahaan berganti email PIC resmi, laporkan ke Sekretariat DPP HIMKI agar <strong>Superadmin IT</strong> memperbarui email dan melakukan <strong>Reset Ikatan Akun</strong> sehingga PIC baru dapat mengaktivasi ulang akun perusahaan.
               </li>
             </Bullets>
+          ),
+        },
+      ],
+    },
+    {
+      id: 'member-helpdesk',
+      label: '3. Layanan Advokasi & Helpdesk',
+      icon: LifeBuoy,
+      items: [
+        {
+          q: 'Cara mengajukan keluhan/aspirasi regulasi & memantau eskalasi DPD → DPP',
+          a: (
+            <Steps>
+              <li>
+                Di halaman <strong>Profil Perusahaan &amp; KTA Saya</strong>, buka tab <strong>Layanan Advokasi &amp; Helpdesk HIMKI</strong> lalu klik <strong>+ Ajukan Keluhan / Aspirasi Baru</strong>.
+              </li>
+              <li>
+                Pilih kategori masalah (misal: <em>Regulasi &amp; SVLK / V-Legal</em>, <em>Bahan Baku</em>, <em>Ekspor &amp; Kepabeanan</em>, dll.), tingkat prioritas (<code>Normal</code> / <code>Mendesak</code>), isi judul, kronologi, serta tautan bukti Google Drive bila ada.
+              </li>
+              <li>
+                Sistem otomatis menerbitkan kode tiket <code>HMK-YYYY-XXXX</code> dan meneruskannya ke <strong>DPD Wilayah</strong> Anda. Pantau status pelacakan waktu nyata (<code>Menunggu Respon DPD</code> → <code>Ditangani DPD</code> → <code>Dieskalasi ke DPP</code> → <code>Selesai</code>) beserta kotak balasan resmi DPD &amp; DPP di halaman yang sama.
+              </li>
+            </Steps>
           ),
         },
       ],
@@ -464,6 +488,42 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
                 <strong>3. Program Daerah:</strong> Catat agenda pembinaan lokal DPD (nama kegiatan, periode, jumlah peserta UKM, dan status <code>Terlaksana</code> / <code>Rencana</code>), lalu klik <strong>Simpan Perubahan DPD</strong>.
               </li>
             </Steps>
+          ),
+        },
+      ],
+    },
+    {
+      id: 'helpdesk',
+      label: '7. Helpdesk & Eskalasi',
+      icon: LifeBuoy,
+      items: [
+        {
+          q: 'Alur Eskalasi Berjenjang Helpdesk (Anggota → DPD → DPP Pusat)',
+          a: (
+            <Steps>
+              <li>
+                <strong>Masuk dari Anggota atau Catat Manual:</strong> Anggota dapat mengajukan tiket langsung dari Portal Mandiri (<code>/my-company</code>), atau pengurus DPD/DPP dapat mengklik <strong>+ Catat Aspirasi Anggota</strong> di menu <strong>Helpdesk &amp; Aspirasi</strong> untuk mencatat keluhan yang masuk via WhatsApp/telepon (kode tiket <code>HMK-YYYY-XXXX</code> otomatis terbuat).
+              </li>
+              <li>
+                <strong>Penanganan Tingkat DPD Wilayah:</strong> <strong>Admin DPD</strong> memverifikasi tiket wilayahnya, mengisi <em>Catatan &amp; Tindak Lanjut DPD</em>, lalu mengubah status menjadi <code>Ditangani DPD</code>, <code>Selesai</code>, atau <code>Dieskalasi ke DPP</code> apabila kendala membutuhkan advokasi regulasi tingkat pusat/kementerian.
+              </li>
+              <li>
+                <strong>Advokasi Tingkat DPP Pusat:</strong> <strong>Admin Sekretariat DPP</strong> dan <strong>Superadmin IT</strong> memantau kartu KPI <em>Dieskalasi ke DPP Pusat</em>, meninjau catatan DPD, mengisi <em>Keputusan / Advokasi Resmi DPP Pusat</em>, serta menetapkan status <code>Ditangani DPP</code> hingga <code>Selesai</code>.
+              </li>
+            </Steps>
+          ),
+        },
+        {
+          q: 'Indikator Badge Tiket Aktif & Filter Cepat',
+          a: (
+            <Bullets>
+              <li>
+                Angka badge merah pada menu <strong>Helpdesk &amp; Aspirasi</strong> di sidebar menunjukkan jumlah tiket aktif (belum berstatus <code>Selesai</code>) sesuai cakupan peran Anda.
+              </li>
+              <li>
+                Klik salah satu dari 4 kartu KPI di bagian atas halaman Helpdesk atau gunakan filter <em>Status</em>, <em>Kategori</em>, <em>Prioritas Mendesak</em>, dan pencarian Kode Tiket (<code>HMK-XXXX</code>) / Nama Perusahaan untuk menyaring antrean dengan cepat.
+              </li>
+            </Bullets>
           ),
         },
       ],

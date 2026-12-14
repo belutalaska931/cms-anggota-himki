@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   Award,
+  Building2,
   CalendarClock,
   CheckCircle2,
   Download,
   ExternalLink,
+  LifeBuoy,
   Loader2,
   Receipt,
   RefreshCw,
@@ -15,6 +17,7 @@ import {
 import PageHeader from '../components/PageHeader'
 import KtaCard, { KTA_HEIGHT, KTA_WIDTH } from '../components/members/KtaCard'
 import MemberSelfServiceForm from '../components/members/MemberSelfServiceForm'
+import MemberHelpdeskSection from '../components/helpdesk/MemberHelpdeskSection'
 import {
   CompanyLogo,
   EksporBadge,
@@ -28,6 +31,7 @@ import { formatCompanyName } from '../lib/formatCompany'
 import { formatIdDate, resolveKtaDates } from '../lib/kta'
 import { calculateMemberCompleteness } from '../utils/completeness'
 import { useAuth } from '../context/AuthContext'
+import { useDataCache } from '../context/DataCacheContext'
 import { useToast } from '../context/ToastContext'
 import type { Anggota } from '../types/anggota'
 
@@ -48,8 +52,10 @@ function preloadImage(src: string): Promise<void> {
 
 export default function MemberPortalPage() {
   const { user, profile } = useAuth()
+  const { activeTiketCount } = useDataCache()
   const toast = useToast()
 
+  const [portalTab, setPortalTab] = useState<'profil' | 'helpdesk'>('profil')
   const [member, setMember] = useState<Anggota | null>(null)
   const [dpdName, setDpdName] = useState<string>('')
   const [loading, setLoading] = useState(true)
@@ -118,7 +124,7 @@ export default function MemberPortalPage() {
 
   useEffect(() => {
     const el = ktaContainerRef.current
-    if (!el || !member) return
+    if (!el || !member || portalTab !== 'profil') return
     const update = () => {
       if (el.clientWidth > 0) {
         setKtaScale(Math.min(1, el.clientWidth / KTA_WIDTH))
@@ -128,7 +134,7 @@ export default function MemberPortalPage() {
     const ro = new ResizeObserver(update)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [member])
+  }, [member, portalTab])
 
   const completeness = useMemo(() => (member ? calculateMemberCompleteness(member) : null), [member])
   const ktaDates = useMemo(
@@ -219,7 +225,7 @@ export default function MemberPortalPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader
           title="Profil Perusahaan & KTA Saya"
-          subtitle="Kelola kelengkapan data perusahaan Anda (18 butir resmi HIMKI) dan unduh KTA Digital terverifikasi QR."
+          subtitle="Kelola kelengkapan data perusahaan Anda (18 butir resmi HIMKI), unduh KTA Digital terverifikasi QR, atau ajukan advokasi Helpdesk."
         />
         <button
           type="button"
@@ -232,7 +238,50 @@ export default function MemberPortalPage() {
         </button>
       </div>
 
-      {/* BAGIAN ATAS: Ringkasan Status & Skor Kelengkapan + Pratinjau KTA Digital */}
+      {/* Tab Portal Anggota: Profil & KTA vs Layanan Advokasi & Helpdesk HIMKI */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-[#1F3834]">
+        <button
+          type="button"
+          onClick={() => setPortalTab('profil')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm ${
+            portalTab === 'profil'
+              ? 'bg-[#0D6E62] text-white shadow-sm dark:bg-[#D4A338] dark:text-[#08473F]'
+              : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-300 dark:hover:bg-[#1F3834]'
+          }`}
+        >
+          <Building2 className="h-4 w-4 shrink-0" />
+          Profil Perusahaan &amp; KTA Digital
+        </button>
+        <button
+          type="button"
+          onClick={() => setPortalTab('helpdesk')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm ${
+            portalTab === 'helpdesk'
+              ? 'bg-[#0D6E62] text-white shadow-sm dark:bg-[#D4A338] dark:text-[#08473F]'
+              : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-300 dark:hover:bg-[#1F3834]'
+          }`}
+        >
+          <LifeBuoy className="h-4 w-4 shrink-0" />
+          Layanan Advokasi &amp; Helpdesk HIMKI
+          {activeTiketCount > 0 && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                portalTab === 'helpdesk'
+                  ? 'bg-white/25 text-current'
+                  : 'bg-rose-500 text-white'
+              }`}
+            >
+              {activeTiketCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {portalTab === 'helpdesk' ? (
+        <MemberHelpdeskSection member={member} dpdName={dpdName} />
+      ) : (
+        <>
+          {/* BAGIAN ATAS: Ringkasan Status & Skor Kelengkapan + Pratinjau KTA Digital */}
       <div className="grid gap-6 xl:grid-cols-12">
         {/* Kartu Ringkasan Status & Skor Kelengkapan */}
         <div className="card flex flex-col justify-between space-y-5 p-5 xl:col-span-6">
@@ -399,6 +448,8 @@ export default function MemberPortalPage() {
         userId={user?.id ?? ''}
         onSaved={(updated) => setMember(updated)}
       />
+        </>
+      )}
 
       {/* Kanvas asli 1000x707px tanpa transform untuk capture html2canvas */}
       <div aria-hidden style={{ position: 'fixed', left: -10000, top: 0, pointerEvents: 'none' }}>

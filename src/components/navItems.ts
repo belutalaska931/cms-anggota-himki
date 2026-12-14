@@ -1,4 +1,4 @@
-import { BookOpen, Building2, Landmark, LayoutDashboard, ShieldCheck, Users } from 'lucide-react'
+import { BookOpen, Building2, Landmark, LayoutDashboard, LifeBuoy, ShieldCheck, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { STAFF_ROLES } from '../types'
 import type { UserRole } from '../types'
@@ -15,6 +15,7 @@ export const navItems: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: STAFF_ROLES },
   { to: '/anggota', label: 'Data Anggota', icon: Users, roles: STAFF_ROLES },
   { to: '/dpd-governance', label: 'Tata Kelola 18 DPD', icon: Landmark, roles: STAFF_ROLES },
+  { to: '/helpdesk', label: 'Helpdesk & Aspirasi', icon: LifeBuoy, roles: STAFF_ROLES },
   { to: '/admin-dpd', label: 'Manajemen Admin DPD', icon: ShieldCheck, roles: ['superadmin_dpp'] },
   { to: '/petunjuk', label: 'Petunjuk Penggunaan', icon: BookOpen, roles: STAFF_ROLES },
   // Menu khusus Anggota (Self-Service Member Portal)
