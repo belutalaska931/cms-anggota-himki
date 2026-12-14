@@ -37,7 +37,85 @@ const Bullets = ({ children }: { children: ReactNode }) => (
   <ul className="list-disc space-y-1.5 pl-5">{children}</ul>
 )
 
+function buildMemberTabs(): GuideTab[] {
+  return [
+    {
+      id: 'member-profile',
+      label: '1. Profil Perusahaan (18 Butir)',
+      icon: Building2,
+      items: [
+        {
+          q: 'Cara melengkapi profil perusahaan 18 butir & menaikkan Skor Kelengkapan Data',
+          a: (
+            <Steps>
+              <li>
+                Buka menu <strong>Profil Perusahaan &amp; KTA Saya</strong> di sidebar. Di bagian atas tersedia progress bar <strong>Skor Kelengkapan Data (0–100%)</strong> beserta daftar atribut yang belum dilengkapi.
+              </li>
+              <li>
+                Gulir ke bagian <strong>Pembaruan Profil Perusahaan (5 Tab)</strong>: isi data legalitas dasar, alamat Kantor/Pabrik/Showroom, data Owner/PIC &amp; orientasi pasar ekspor, bidang usaha/bahan baku/kapasitas produksi, serta dokumen legalitas, sertifikasi, dan foto produk (maks 4 foto).
+              </li>
+              <li>
+                Klik <strong>Simpan Perubahan Profil</strong>. Skor kelengkapan data dan tampilan KTA Digital akan langsung diperbarui.
+              </li>
+            </Steps>
+          ),
+        },
+        {
+          q: 'Mengapa beberapa kolom bertanda gembok (tidak bisa diubah)?',
+          a: (
+            <Bullets>
+              <li>
+                Field administratif resmi — yaitu <strong>Nomor Anggota KTA</strong>, <strong>Wilayah DPD</strong>, <strong>Status Keanggotaan</strong>, <strong>Status Iuran Tahunan</strong>, <strong>Tanggal Terbit KTA</strong>, dan <strong>Berlaku Sampai</strong> — dikunci demi menjaga validitas legalitas keanggotaan.
+              </li>
+              <li>
+                Apabila terdapat pembaruan iuran tahunan, perpanjangan KTA, atau perubahan wilayah DPD, silakan hubungi <strong>Sekretariat DPD</strong> atau <strong>DPP HIMKI</strong> (<a href="mailto:info@himki.id" className="font-semibold text-[#0D6E62] underline dark:text-[#2DD4BF]">info@himki.id</a>).
+              </li>
+            </Bullets>
+          ),
+        },
+      ],
+    },
+    {
+      id: 'member-kta',
+      label: '2. KTA Digital & Verifikasi QR',
+      icon: Award,
+      items: [
+        {
+          q: 'Mengunduh Kartu Tanda Anggota (KTA) Digital & menguji QR Code',
+          a: (
+            <Steps>
+              <li>
+                Pada halaman <strong>Profil Perusahaan &amp; KTA Saya</strong>, periksa pratinjau KTA Digital perusahaan Anda di panel kanan atas.
+              </li>
+              <li>
+                Klik tombol <strong>Unduh PDF KTA Digital</strong> untuk mengunduh file PDF A5 Landscape resolusi tinggi siap cetak.
+              </li>
+              <li>
+                Setiap KTA memiliki <strong>QR Code permanen berbasis UUID</strong>. Anda atau calon buyer/mitra dapat memindai QR tersebut atau mengklik <strong>Uji Verifikasi QR</strong> untuk mengecek keaslian keanggotaan secara publik.
+              </li>
+            </Steps>
+          ),
+        },
+        {
+          q: 'Ganti email PIC atau lupa kata sandi login',
+          a: (
+            <Bullets>
+              <li>
+                Jika lupa kata sandi, gunakan menu <strong>Lupa Password</strong> saat login atau hubungi Sekretariat DPP/DPD HIMKI.
+              </li>
+              <li>
+                Jika perusahaan berganti email PIC resmi, laporkan ke Sekretariat DPP HIMKI agar <strong>Superadmin IT</strong> memperbarui email dan melakukan <strong>Reset Ikatan Akun</strong> sehingga PIC baru dapat mengaktivasi ulang akun perusahaan.
+              </li>
+            </Bullets>
+          ),
+        },
+      ],
+    },
+  ]
+}
+
 function buildTabs(currentRole?: UserRole): GuideTab[] {
+  if (currentRole === 'member') return buildMemberTabs()
   const roleHighlight = (role: UserRole) =>
     currentRole === role
       ? 'border-[#0D6E62] bg-teal-50/70 dark:border-[#2DD4BF] dark:bg-teal-500/15'
@@ -217,6 +295,25 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
           ),
         },
         {
+          q: 'Portal Mandiri Anggota & Panduan Uji Coba (Pilot Testing)',
+          a: (
+            <Steps>
+              <li>
+                <strong>Prasyarat Data:</strong> Pastikan perusahaan anggota yang akan mengikuti <em>pilot testing</em> sudah memiliki <strong>Nomor Anggota KTA</strong> dan <strong>Email Perusahaan</strong> (<code>email_utama</code>) yang benar di database HIMKI.
+              </li>
+              <li>
+                <strong>Aktivasi Mandiri:</strong> Arahkan PIC perusahaan ke halaman login <code>anggota.himki.id</code> → klik <strong>Anggota HIMKI? Aktivasi Akun Perusahaan →</strong> (<code>/activate-member</code>), lalu masukkan Nomor KTA, Email Perusahaan terdaftar, dan Password baru (min. 8 karakter).
+              </li>
+              <li>
+                <strong>Pemantauan Aktivasi di Detail Anggota:</strong> Buka ikon mata (<em>Detail</em>) pada baris anggota untuk melihat indikator <strong>Sudah Aktivasi Akun</strong> vs <strong>Belum Aktivasi</strong>.
+              </li>
+              <li>
+                <strong>Reset Ikatan Akun (Khusus Superadmin IT):</strong> Jika perusahaan berganti email PIC atau perlu mengulang aktivasi, <strong>Superadmin IT</strong> dapat memperbarui <code>email_utama</code> lalu menekan tombol <strong>Reset Ikatan Akun</strong> di <em>Detail Anggota</em> agar akun perusahaan dapat diklaim ulang.
+              </li>
+            </Steps>
+          ),
+        },
+        {
           q: 'Menonaktifkan Anggota vs Penghapusan Permanen Data',
           a: (
             <Bullets>
@@ -383,15 +480,21 @@ export default function HelpPage() {
   const tab = tabs.find((t) => t.id === active) ?? tabs[0]
   const currentRoleLabel = profile ? ROLE_LABELS[profile.role] : ''
 
+  const isMember = profile?.role === 'member'
+
   return (
     <div className="max-w-4xl space-y-5">
       <PageHeader
-        title="Petunjuk Penggunaan"
-        subtitle="Panduan operasional lengkap CMS Database Anggota HIMKI untuk Superadmin IT, Admin Sekretariat DPP, dan Admin 18 DPD."
+        title={isMember ? 'Panduan Anggota HIMKI' : 'Petunjuk Penggunaan'}
+        subtitle={
+          isMember
+            ? 'Panduan singkat melengkapi profil perusahaan 18 butir, memantau status iuran, dan mengunduh KTA Digital resmi HIMKI.'
+            : 'Panduan operasional lengkap CMS Database Anggota HIMKI untuk Superadmin IT, Admin Sekretariat DPP, dan Admin 18 DPD.'
+        }
       />
 
       {/* Sorotan Peran Aktif User */}
-      {profile && (
+      {profile && !isMember && (
         <div className="card flex flex-wrap items-center justify-between gap-3 border-[#0D6E62]/30 bg-teal-50/60 px-4 py-3 text-xs dark:border-[#2DD4BF]/30 dark:bg-teal-500/10">
           <div className="flex items-center gap-2.5 text-[#08473F] dark:text-[#2DD4BF]">
             <Sparkles className="h-4 w-4 shrink-0 text-[#D4A338]" />

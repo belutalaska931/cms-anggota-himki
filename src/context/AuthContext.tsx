@@ -13,6 +13,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<string | null>
   signOut: () => Promise<void>
   updateLocalProfile: (patch: Partial<Profile>) => void
+  refreshProfile: () => Promise<Profile | null>
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -119,6 +120,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile((prev) => (prev ? { ...prev, ...patch } : prev))
   }, [])
 
+  const refreshProfile = useCallback(async (): Promise<Profile | null> => {
+    const { data } = await supabase.auth.getSession()
+    const currentSession = data.session
+    setSession(currentSession)
+    if (!currentSession) {
+      setProfile(null)
+      setProfileError(null)
+      return null
+    }
+    const res = await fetchProfile(currentSession.user.id)
+    setProfile(res.profile)
+    setProfileError(res.error)
+    return res.profile
+  }, [])
+
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
@@ -129,8 +145,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       signOut,
       updateLocalProfile,
+      refreshProfile,
     }),
-    [session, profile, loading, profileError, signIn, signOut, updateLocalProfile],
+    [session, profile, loading, profileError, signIn, signOut, updateLocalProfile, refreshProfile],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, Eye, EyeOff, LogOut, Menu, Moon, Settings, Sun, User } from 'lucide-react'
+import { Building2, ChevronDown, Eye, EyeOff, LogOut, Menu, Moon, Settings, Sun, User } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useUI } from '../context/UIContext'
 import { ROLE_LABELS } from '../types'
@@ -36,17 +36,23 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
     }
   }, [menuOpen])
 
+  const isMember = profile?.role === 'member'
+
   const roleLabel =
     profile?.role === 'superadmin_dpp'
       ? ROLE_LABELS.superadmin_dpp
       : profile?.role === 'admin_pusat'
         ? ROLE_LABELS.admin_pusat
-        : `${ROLE_LABELS.admin_dpd}${profile?.dpd?.name ? ` · ${profile.dpd.name}` : ''}`
+        : profile?.role === 'member'
+          ? `${ROLE_LABELS.member}${profile?.dpd?.name ? ` · ${profile.dpd.name}` : ''}`
+          : `${ROLE_LABELS.admin_dpd}${profile?.dpd?.name ? ` · ${profile.dpd.name}` : ''}`
 
   const badgeClass =
     profile?.role === 'superadmin_dpp' || profile?.role === 'admin_pusat'
       ? 'border border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-500/30 dark:bg-teal-500/15 dark:text-[#2DD4BF]'
-      : 'border border-amber-200 bg-amber-50 text-amber-900 dark:border-[#D4A338]/30 dark:bg-[#D4A338]/15 dark:text-[#EED48E]'
+      : profile?.role === 'member'
+        ? 'border border-[#D4A338]/40 bg-[#FCF7E8] text-[#7E5918] dark:border-[#D4A338]/30 dark:bg-[#D4A338]/15 dark:text-[#EED48E]'
+        : 'border border-amber-200 bg-amber-50 text-amber-900 dark:border-[#D4A338]/30 dark:bg-[#D4A338]/15 dark:text-[#EED48E]'
 
   const iconBtn =
     'rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#1F3834]'
@@ -61,19 +67,21 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
       <div className="hidden lg:block" />
 
       <div className="flex items-center gap-2">
-        <button
-          onClick={togglePrivacy}
-          aria-pressed={privacy}
-          title="Privacy Mode: samarkan nomor telepon & email"
-          className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
-            privacy
-              ? 'bg-[#D4A338] text-[#08473F] shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#1F3834]'
-          }`}
-        >
-          {privacy ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          <span className="hidden sm:inline">Privacy Mode</span>
-        </button>
+        {!isMember && (
+          <button
+            onClick={togglePrivacy}
+            aria-pressed={privacy}
+            title="Privacy Mode: samarkan nomor telepon & email"
+            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+              privacy
+                ? 'bg-[#D4A338] text-[#08473F] shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#1F3834]'
+            }`}
+          >
+            {privacy ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            <span className="hidden sm:inline">Privacy Mode</span>
+          </button>
+        )}
 
         <button onClick={toggleDark} className={iconBtn} aria-label="Toggle dark mode">
           {dark ? <Sun className="h-5 w-5 text-[#D4A338]" /> : <Moon className="h-5 w-5" />}
@@ -128,31 +136,48 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
                 </span>
               </div>
 
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false)
-                  navigate('/profil')
-                }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
-              >
-                <User className="h-4 w-4 text-[#0D6E62] dark:text-[#2DD4BF]" />
-                Profil Saya
-              </button>
+              {isMember ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    navigate('/my-company')
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
+                >
+                  <Building2 className="h-4 w-4 text-[#0D6E62] dark:text-[#2DD4BF]" />
+                  Profil Perusahaan &amp; KTA
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      navigate('/profil')
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
+                  >
+                    <User className="h-4 w-4 text-[#0D6E62] dark:text-[#2DD4BF]" />
+                    Profil Saya
+                  </button>
 
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false)
-                  navigate('/pengaturan')
-                }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
-              >
-                <Settings className="h-4 w-4 text-[#0D6E62] dark:text-[#2DD4BF]" />
-                Pengaturan
-              </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      navigate('/pengaturan')
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
+                  >
+                    <Settings className="h-4 w-4 text-[#0D6E62] dark:text-[#2DD4BF]" />
+                    Pengaturan
+                  </button>
+                </>
+              )}
 
               <div className="my-1.5 border-t border-slate-100 dark:border-[#1F3834]" />
 

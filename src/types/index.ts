@@ -1,9 +1,12 @@
-export type UserRole = 'superadmin_dpp' | 'admin_pusat' | 'admin_dpd'
+export type UserRole = 'superadmin_dpp' | 'admin_pusat' | 'admin_dpd' | 'member'
+
+export const STAFF_ROLES: UserRole[] = ['superadmin_dpp', 'admin_pusat', 'admin_dpd']
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   superadmin_dpp: 'Superadmin IT',
   admin_pusat: 'Admin Sekretariat DPP',
   admin_dpd: 'Admin DPD',
+  member: 'Anggota HIMKI',
 }
 
 export interface DpdAsetShowroom {

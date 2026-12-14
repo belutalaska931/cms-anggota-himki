@@ -177,7 +177,9 @@ export interface Anggota {
   status_iuran?: StatusIuran | null
   tahun_iuran_terakhir?: number | null
   riwayat_partisipasi?: RiwayatPartisipasiItem[] | null
+  // Ikatan Akun Portal Mandiri Anggota (Fase 2)
+  user_id?: string | null
   dpd?: { id: string; name: string } | null
 }
 
-export type AnggotaInput = Omit<Anggota, 'id' | 'created_at' | 'updated_at' | 'dpd'>
+export type AnggotaInput = Omit<Anggota, 'id' | 'created_at' | 'updated_at' | 'dpd' | 'user_id'>

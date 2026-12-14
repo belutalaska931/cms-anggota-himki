@@ -70,11 +70,13 @@ export default function AdminDpdPage() {
         if (profRes.error) throw profRes.error
         if (dpdRes.error) throw dpdRes.error
 
-        const normalized = (profRes.data ?? []).map((raw) => {
-          const row = raw as unknown as Omit<Profile, 'dpd'> & { dpd: Dpd | Dpd[] | null }
-          const dpd = Array.isArray(row.dpd) ? (row.dpd[0] ?? null) : row.dpd
-          return { ...row, dpd }
-        })
+        const normalized = (profRes.data ?? [])
+          .map((raw) => {
+            const row = raw as unknown as Omit<Profile, 'dpd'> & { dpd: Dpd | Dpd[] | null }
+            const dpd = Array.isArray(row.dpd) ? (row.dpd[0] ?? null) : row.dpd
+            return { ...row, dpd }
+          })
+          .filter((p) => p.role !== 'member')
         setProfiles(normalized)
         setDpds((dpdRes.data ?? []) as Dpd[])
         setDrafts({})

@@ -7,6 +7,8 @@ const shortLabel: Record<string, string> = {
   '/admin-dpd': 'Admin DPD',
   '/petunjuk': 'Panduan',
   '/anggota': 'Anggota',
+  '/my-company': 'Perusahaan',
+  '/help': 'Panduan',
 }
 
 export default function BottomNav() {

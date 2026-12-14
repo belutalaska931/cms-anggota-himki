@@ -40,7 +40,7 @@ export default function ProtectedRoute({ allowedRoles }: Props) {
   }
 
   if (allowedRoles && !allowedRoles.includes(profile.role)) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to={profile.role === 'member' ? '/my-company' : '/dashboard'} replace />
   }
   return <Outlet />
 }

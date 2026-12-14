@@ -2,9 +2,11 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import ErrorBoundary from './components/ErrorBoundary'
-import ProtectedRoute from './components/ProtectedRoute'
+import ProtectedRoute, { FullScreenLoader } from './components/ProtectedRoute'
 import AppLayout from './components/AppLayout'
 import LoginPage from './pages/LoginPage'
+import { useAuth } from './context/AuthContext'
+import { STAFF_ROLES } from './types'
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const MembersPage = lazy(() => import('./pages/MembersPage'))
@@ -13,6 +15,8 @@ const AdminDpdPage = lazy(() => import('./pages/AdminDpdPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const HelpPage = lazy(() => import('./pages/HelpPage'))
 const VerifyMemberPage = lazy(() => import('./pages/VerifyMemberPage'))
+const MemberClaimPage = lazy(() => import('./pages/MemberClaimPage'))
+const MemberPortalPage = lazy(() => import('./pages/MemberPortalPage'))
 
 function PageFallback() {
   return (
@@ -22,11 +26,26 @@ function PageFallback() {
   )
 }
 
+function RoleHomeRedirect() {
+  const { session, profile, loading } = useAuth()
+  if (loading) return <FullScreenLoader />
+  if (!session) return <Navigate to="/login" replace />
+  return <Navigate to={profile?.role === 'member' ? '/my-company' : '/dashboard'} replace />
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/activate-member"
+          element={
+            <Suspense fallback={<FullScreenLoader />}>
+              <MemberClaimPage />
+            </Suspense>
+          }
+        />
         <Route
           path="/verify"
           element={
@@ -45,51 +64,26 @@ export default function App() {
         />
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
+            <Route index element={<RoleHomeRedirect />} />
+
+            {/* Rute khusus Anggota (Self-Service Member Portal) */}
+            <Route element={<ProtectedRoute allowedRoles={['member']} />}>
+              <Route
+                path="/my-company"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <MemberPortalPage />
+                  </Suspense>
+                }
+              />
+            </Route>
+
+            {/* Panduan untuk Pengurus & Anggota */}
             <Route
-              path="/dashboard"
+              path="/help"
               element={
                 <Suspense fallback={<PageFallback />}>
-                  <DashboardPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/anggota"
-              element={
-                <Suspense fallback={<PageFallback />}>
-                  <MembersPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/members"
-              element={
-                <Suspense fallback={<PageFallback />}>
-                  <MembersPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/dpd-governance"
-              element={
-                <Suspense fallback={<PageFallback />}>
-                  <DpdGovernancePage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/profil"
-              element={
-                <Suspense fallback={<PageFallback />}>
-                  <ProfilePage initialTab="profil" />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/pengaturan"
-              element={
-                <Suspense fallback={<PageFallback />}>
-                  <ProfilePage initialTab="keamanan" />
+                  <HelpPage />
                 </Suspense>
               }
             />
@@ -101,6 +95,68 @@ export default function App() {
                 </Suspense>
               }
             />
+
+            {/* Rute internal khusus Pengurus DPP & 18 DPD */}
+            <Route element={<ProtectedRoute allowedRoles={STAFF_ROLES} />}>
+              <Route
+                path="/dashboard"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <DashboardPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/anggota"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <MembersPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/members"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <MembersPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/dpd-governance"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <DpdGovernancePage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/profil"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <ProfilePage initialTab="profil" />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/pengaturan"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <ProfilePage initialTab="keamanan" />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <ProfilePage initialTab="keamanan" />
+                  </Suspense>
+                }
+              />
+            </Route>
+
+            {/* Rute eksklusif Superadmin IT */}
             <Route element={<ProtectedRoute allowedRoles={['superadmin_dpp']} />}>
               <Route
                 path="/admin-dpd"
@@ -110,10 +166,18 @@ export default function App() {
                   </Suspense>
                 }
               />
+              <Route
+                path="/users"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <AdminDpdPage />
+                  </Suspense>
+                }
+              />
             </Route>
           </Route>
         </Route>
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<RoleHomeRedirect />} />
       </Routes>
     </ErrorBoundary>
   )

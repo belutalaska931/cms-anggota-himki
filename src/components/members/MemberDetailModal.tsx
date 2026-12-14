@@ -1,11 +1,24 @@
 import { useState } from 'react'
-import { Award, CheckCircle2, ExternalLink, FileText, FolderOpen, Loader2, Receipt, Trophy } from 'lucide-react'
+import {
+  Award,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  FolderOpen,
+  Loader2,
+  Receipt,
+  Trophy,
+  Unlink,
+  UserCheck,
+  UserX,
+} from 'lucide-react'
 import Modal from '../Modal'
 import { CompanyLogo, EksporBadge, formatUsd, IuranBadge, normalizeRiwayatPartisipasi, SkalaBadge, StatusBadge } from './MemberParts'
 import { supabase } from '../../lib/supabase'
 import { formatCompanyName } from '../../lib/formatCompany'
 import { maskEmail, maskPhone } from '../../lib/mask'
 import { safeHttpUrl } from '../../lib/smartFormat'
+import { useAuth } from '../../context/AuthContext'
 import { useUI } from '../../context/UIContext'
 import { useToast } from '../../context/ToastContext'
 import type { Anggota } from '../../types/anggota'
@@ -44,12 +57,36 @@ interface Props {
   dpdName: string
   onClose: () => void
   onOpenKta?: (member: Anggota) => void
+  onAccountReset?: () => void
 }
 
-export default function MemberDetailModal({ member, dpdName, onClose, onOpenKta }: Props) {
+export default function MemberDetailModal({ member, dpdName, onClose, onOpenKta, onAccountReset }: Props) {
+  const { profile } = useAuth()
   const { privacy } = useUI()
   const toast = useToast()
   const [opening, setOpening] = useState(false)
+  const [confirmUnlink, setConfirmUnlink] = useState(false)
+  const [unlinking, setUnlinking] = useState(false)
+
+  const isSuperadmin = profile?.role === 'superadmin_dpp'
+  const isAccountClaimed = Boolean(member.user_id)
+
+  const handleResetAccountLink = async () => {
+    if (!isSuperadmin || !member.user_id) return
+    setUnlinking(true)
+    const { error } = await supabase
+      .from('anggota')
+      .update({ user_id: null })
+      .eq('id', member.id)
+    setUnlinking(false)
+    if (error) {
+      toast.error(`Gagal mereset ikatan akun: ${error.message}`)
+      return
+    }
+    setConfirmUnlink(false)
+    toast.success('Ikatan akun portal mandiri berhasil direset. Perusahaan dapat mengaktivasi ulang dengan email PIC baru.')
+    onAccountReset?.()
+  }
 
   const docPath = member.dokumen_legalitas?.file_path || member.dokumen_legalitas_url
   const safeGdriveUrl = safeHttpUrl(member.dokumen_legalitas?.link_gdrive)
@@ -171,12 +208,57 @@ export default function MemberDetailModal({ member, dpdName, onClose, onOpenKta 
           <div className="text-xs text-slate-500 dark:text-slate-400">
             No. Anggota: <strong className="font-mono text-slate-700 dark:text-slate-200">{member.nomor_anggota}</strong> · {dpdName}
           </div>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <SkalaBadge value={member.skala_usaha} />
             <StatusBadge value={member.status_keanggotaan} />
             <EksporBadge isEkspor={member.is_ekspor} />
             <IuranBadge status={member.status_iuran} tahun={member.tahun_iuran_terakhir} />
+            {isAccountClaimed ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-500/15 dark:text-emerald-300">
+                <UserCheck className="h-3 w-3" /> Sudah Aktivasi Akun
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <UserX className="h-3 w-3" /> Belum Aktivasi
+              </span>
+            )}
           </div>
+          {isSuperadmin && isAccountClaimed && (
+            <div className="mt-2">
+              {!confirmUnlink ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmUnlink(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+                >
+                  <Unlink className="h-3 w-3" /> Reset Ikatan Akun
+                </button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/90 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200">
+                  <span>Lepaskan ikatan akun portal mandiri perusahaan ini?</span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={unlinking}
+                      onClick={() => void handleResetAccountLink()}
+                      className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                    >
+                      {unlinking && <Loader2 className="h-3 w-3 animate-spin" />}
+                      Ya, Reset
+                    </button>
+                    <button
+                      type="button"
+                      disabled={unlinking}
+                      onClick={() => setConfirmUnlink(false)}
+                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
