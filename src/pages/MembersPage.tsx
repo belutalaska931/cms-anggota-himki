@@ -94,9 +94,22 @@ export default function MembersPage() {
     const statusParam = searchParams.get('status') ?? ''
     const dpdParam = searchParams.get('dpd') ?? ''
     const filterParam = searchParams.get('filter') ?? ''
+    const programParam = searchParams.get('program') ?? ''
     const validStatus = (STATUS_KEANGGOTAAN as readonly string[]).includes(statusParam) ? statusParam : ''
     const validCompleteness = filterParam === 'incomplete' || filterParam === 'complete' ? filterParam : ''
-    return { ...EMPTY, status: validStatus, dpd: isAdminDpd ? '' : dpdParam, completeness: validCompleteness }
+    const validProgram =
+      programParam === 'pernah' ||
+      programParam === 'belum' ||
+      (PROGRAM_PARTISIPASI_OPTIONS as readonly string[]).includes(programParam)
+        ? programParam
+        : ''
+    return {
+      ...EMPTY,
+      status: validStatus,
+      dpd: isAdminDpd ? '' : dpdParam,
+      completeness: validCompleteness,
+      program: validProgram,
+    }
   })
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState<number>(25)
@@ -212,7 +225,7 @@ export default function MembersPage() {
 
   const setFilter = (k: keyof Filters, v: string) => {
     setFilters((p) => ({ ...p, [k]: v }))
-    if (k === 'status' || k === 'dpd' || k === 'completeness') {
+    if (k === 'status' || k === 'dpd' || k === 'completeness' || k === 'program') {
       const next = new URLSearchParams(searchParams)
       const paramKey = k === 'completeness' ? 'filter' : k
       if (v) next.set(paramKey, v)

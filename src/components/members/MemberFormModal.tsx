@@ -118,6 +118,12 @@ type Errors = Partial<
 
 const URL_ERROR = 'Alamat tidak valid (contoh: namaperusahaan.com)'
 
+function isPlaceholderOrEmpty(value?: string | null): boolean {
+  if (!value) return true
+  const v = value.trim().toLowerCase()
+  return !v || v === '-' || v === '–' || v === '—' || v === 'n/a' || v === 'na' || v === 'null'
+}
+
 const FIELD_TAB_MAP: Partial<Record<keyof Errors, TabKey>> = {
   nomor_anggota: 'profil',
   nama_perusahaan: 'profil',
@@ -144,44 +150,36 @@ const FIELD_TAB_MAP: Partial<Record<keyof Errors, TabKey>> = {
 
 function validate(f: CoreForm, linkGdrive: string, pabrikWebsite: string, tahunIuran: string): Errors {
   const e: Errors = {}
-  const req = (k: keyof CoreForm, msg: string) => {
-    if (!f[k].trim()) e[k] = msg
-  }
-  req('nomor_anggota', 'Nomor anggota wajib diisi')
-  req('nama_perusahaan', 'Nama perusahaan wajib diisi')
-  req('badan_usaha', 'Pilih badan usaha')
-  req('skala_usaha', 'Pilih skala usaha')
-  req('dpd_id', 'Pilih DPD')
-  req('status_keanggotaan', 'Pilih status keanggotaan')
-  req('alamat_lengkap', 'Alamat kantor wajib diisi')
-  req('kota_kabupaten', 'Kota/kabupaten wajib diisi')
-  req('nama_pic', 'Nama penanggung jawab/PIC wajib diisi')
+  // Hanya Nama Perusahaan dan Wilayah DPD yang wajib diisi
+  if (!f.nama_perusahaan.trim()) e.nama_perusahaan = 'Nama perusahaan wajib diisi'
+  if (!f.dpd_id.trim()) e.dpd_id = 'Pilih DPD'
 
-  if (f.tahun_berdiri.trim()) {
+  // Validasi format hanya dijalankan jika benar-benar diisi (bukan kosong / placeholder "-", "–", "N/A")
+  if (!isPlaceholderOrEmpty(f.tahun_berdiri)) {
     const yr = Number(f.tahun_berdiri)
     if (!/^\d{4}$/.test(f.tahun_berdiri.trim()) || yr < 1900 || yr > 2100) {
       e.tahun_berdiri = 'Masukkan tahun 4 digit yang valid'
     }
   }
-  if (!f.email_utama.trim()) e.email_utama = 'Email kantor wajib diisi'
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email_utama.trim())) {
+  if (!isPlaceholderOrEmpty(f.email_utama) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email_utama.trim())) {
     e.email_utama = 'Format email tidak valid'
   }
-  const digits = f.telepon_pic.replace(/\D/g, '')
-  if (!f.telepon_pic.trim()) e.telepon_pic = 'No. HP/Telp PIC wajib diisi'
-  else if (!/^[0-9+\-\s()]+$/.test(f.telepon_pic) || digits.length < 8 || digits.length > 15) {
-    e.telepon_pic = 'Nomor telepon tidak valid (8-15 digit)'
+  if (!isPlaceholderOrEmpty(f.telepon_pic)) {
+    const digits = f.telepon_pic.replace(/\D/g, '')
+    if (!/^[0-9+\-\s()]+$/.test(f.telepon_pic) || digits.length < 8 || digits.length > 15) {
+      e.telepon_pic = 'Nomor telepon tidak valid (8-15 digit)'
+    }
   }
-  if (f.website_url.trim() && !isValidWebUrl(normalizeUrl(f.website_url))) e.website_url = URL_ERROR
-  if (f.katalog_url.trim() && !isValidWebUrl(normalizeUrl(f.katalog_url))) e.katalog_url = URL_ERROR
-  if (pabrikWebsite.trim() && !isValidWebUrl(normalizeUrl(pabrikWebsite))) e.pabrik_website = URL_ERROR
-  if (linkGdrive.trim() && !isValidWebUrl(normalizeUrl(linkGdrive))) e.link_gdrive = URL_ERROR
+  if (!isPlaceholderOrEmpty(f.website_url) && !isValidWebUrl(normalizeUrl(f.website_url))) e.website_url = URL_ERROR
+  if (!isPlaceholderOrEmpty(f.katalog_url) && !isValidWebUrl(normalizeUrl(f.katalog_url))) e.katalog_url = URL_ERROR
+  if (!isPlaceholderOrEmpty(pabrikWebsite) && !isValidWebUrl(normalizeUrl(pabrikWebsite))) e.pabrik_website = URL_ERROR
+  if (!isPlaceholderOrEmpty(linkGdrive) && !isValidWebUrl(normalizeUrl(linkGdrive))) e.link_gdrive = URL_ERROR
   if (f.tanggal_terbit_kta && !parseDateOnly(f.tanggal_terbit_kta)) e.tanggal_terbit_kta = 'Tanggal tidak valid'
   if (f.berlaku_sampai && !parseDateOnly(f.berlaku_sampai)) e.berlaku_sampai = 'Tanggal tidak valid'
   else if (f.tanggal_terbit_kta && f.berlaku_sampai && f.berlaku_sampai < f.tanggal_terbit_kta) {
     e.berlaku_sampai = 'Tanggal berlaku harus setelah tanggal terbit'
   }
-  if (tahunIuran.trim()) {
+  if (!isPlaceholderOrEmpty(tahunIuran)) {
     const yr = Number(tahunIuran)
     if (!/^\d{4}$/.test(tahunIuran.trim()) || yr < 1990 || yr > 2100) {
       e.tahun_iuran_terakhir = 'Masukkan tahun iuran 4 digit yang valid'
@@ -550,17 +548,17 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
     const prepared: CoreForm = {
       ...f,
       nama_perusahaan: formatCompanyInput(f.nama_perusahaan, f.badan_usaha),
-      website_url: normalizeUrl(f.website_url),
-      katalog_url: normalizeUrl(f.katalog_url),
-      nomor_npwp: formatNpwp(f.nomor_npwp),
+      website_url: isPlaceholderOrEmpty(f.website_url) ? '' : normalizeUrl(f.website_url),
+      katalog_url: isPlaceholderOrEmpty(f.katalog_url) ? '' : normalizeUrl(f.katalog_url),
+      nomor_npwp: isPlaceholderOrEmpty(f.nomor_npwp) ? '' : formatNpwp(f.nomor_npwp),
       berlaku_sampai: f.berlaku_sampai || (terbitDate ? toIsoDate(addYears(terbitDate, 4)) : ''),
     }
     setF(prepared)
 
-    const normGdrive = normalizeUrl(linkGdrive)
+    const normGdrive = isPlaceholderOrEmpty(linkGdrive) ? '' : normalizeUrl(linkGdrive)
     setLinkGdrive(normGdrive)
 
-    const normPabrikWebsite = normalizeUrl(pabrik.website)
+    const normPabrikWebsite = isPlaceholderOrEmpty(pabrik.website) ? '' : normalizeUrl(pabrik.website)
     if (normPabrikWebsite !== pabrik.website) {
       setPabrik((p) => ({ ...p, website: normPabrikWebsite }))
     }
@@ -639,19 +637,19 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
       }
 
       const payload: AnggotaInput = {
-        nomor_anggota: prepared.nomor_anggota.trim(),
+        nomor_anggota: prepared.nomor_anggota.trim() || '-',
         nama_perusahaan: prepared.nama_perusahaan.trim(),
-        badan_usaha: prepared.badan_usaha as BadanUsaha,
-        skala_usaha: prepared.skala_usaha as SkalaUsaha,
+        badan_usaha: (prepared.badan_usaha || 'Lainnya') as BadanUsaha,
+        skala_usaha: (prepared.skala_usaha || 'UMKM') as SkalaUsaha,
         dpd_id: dpdId,
-        alamat_lengkap: prepared.alamat_lengkap.trim(),
-        kota_kabupaten: prepared.kota_kabupaten.trim(),
-        email_utama: prepared.email_utama.trim(),
-        telepon_pic: prepared.telepon_pic.trim(),
-        nama_pic: prepared.nama_pic.trim(),
+        alamat_lengkap: prepared.alamat_lengkap.trim() || '-',
+        kota_kabupaten: prepared.kota_kabupaten.trim() || '-',
+        email_utama: prepared.email_utama.trim() || '-',
+        telepon_pic: prepared.telepon_pic.trim() || '-',
+        nama_pic: prepared.nama_pic.trim() || '-',
         website_url: prepared.website_url || null,
         katalog_url: prepared.katalog_url || null,
-        status_keanggotaan: prepared.status_keanggotaan as StatusKeanggotaan,
+        status_keanggotaan: (prepared.status_keanggotaan || 'Pending Verifikasi') as StatusKeanggotaan,
         logo_url: logoUrl,
         dokumen_legalitas_url: legacyDocPath,
         tanggal_terbit_kta: prepared.tanggal_terbit_kta || null,
@@ -788,7 +786,7 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
         {/* ==================== TAB 1: PROFIL & LEGALITAS DASAR (Butir 1–6) ==================== */}
         {activeTab === 'profil' && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Nomor Anggota *" error={errors.nomor_anggota}>
+            <Field label="Nomor Anggota" error={errors.nomor_anggota}>
               <input className="input-base" placeholder="H 0001/SMR/HIMKI/XI/2026" {...bind('nomor_anggota')} />
             </Field>
             <Field label="Wilayah DPD *" error={errors.dpd_id}>
@@ -810,7 +808,7 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
                 onBlur={() => set('nama_perusahaan', formatCompanyInput(f.nama_perusahaan, f.badan_usaha))}
               />
             </Field>
-            <Field label="Badan Usaha *" error={errors.badan_usaha}>
+            <Field label="Badan Usaha" error={errors.badan_usaha}>
               <select
                 className="input-base"
                 value={f.badan_usaha}
@@ -882,7 +880,7 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
               <textarea rows={2} className="input-base" placeholder="Alamat sesuai kartu NPWP perusahaan" {...bind('alamat_npwp')} />
             </Field>
 
-            <Field label="Skala Usaha *" error={errors.skala_usaha}>
+            <Field label="Skala Usaha" error={errors.skala_usaha}>
               <select className="input-base" {...bind('skala_usaha')}>
                 <option value="">Pilih…</option>
                 {SKALA_USAHA.map((v) => (
@@ -890,7 +888,7 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
                 ))}
               </select>
             </Field>
-            <Field label="Status Keanggotaan *" error={errors.status_keanggotaan}>
+            <Field label="Status Keanggotaan" error={errors.status_keanggotaan}>
               <select className="input-base" {...bind('status_keanggotaan')}>
                 <option value="">Pilih…</option>
                 {STATUS_KEANGGOTAAN.map((v) => (
@@ -959,13 +957,13 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
           <div className="space-y-4">
             <SectionCard title="4A. Office (Kantor Utama)">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Alamat Kantor *" error={errors.alamat_lengkap} full>
+                <Field label="Alamat Kantor" error={errors.alamat_lengkap} full>
                   <textarea rows={2} className="input-base" {...bind('alamat_lengkap')} />
                 </Field>
-                <Field label="Kota / Kabupaten *" error={errors.kota_kabupaten}>
+                <Field label="Kota / Kabupaten" error={errors.kota_kabupaten}>
                   <input className="input-base" placeholder="contoh: Kabupaten Jepara" {...bind('kota_kabupaten')} />
                 </Field>
-                <Field label="Email Kantor *" error={errors.email_utama}>
+                <Field label="Email Kantor" error={errors.email_utama}>
                   <input type="email" className="input-base" placeholder="info@perusahaan.co.id" {...bind('email_utama')} />
                 </Field>
                 <Field label="Website Perusahaan" error={errors.website_url}>
@@ -973,7 +971,7 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
                     className="input-base"
                     placeholder="https://www.perusahaan.com"
                     {...bind('website_url')}
-                    onBlur={() => set('website_url', normalizeUrl(f.website_url))}
+                    onBlur={() => set('website_url', isPlaceholderOrEmpty(f.website_url) ? f.website_url : normalizeUrl(f.website_url))}
                   />
                 </Field>
                 <Field label="Link Katalog Produk / E-Catalogue" error={errors.katalog_url}>
@@ -981,10 +979,10 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
                     className="input-base"
                     placeholder="Tautan PDF Katalog / Google Drive / halaman katalog"
                     {...bind('katalog_url')}
-                    onBlur={() => set('katalog_url', normalizeUrl(f.katalog_url))}
+                    onBlur={() => set('katalog_url', isPlaceholderOrEmpty(f.katalog_url) ? f.katalog_url : normalizeUrl(f.katalog_url))}
                   />
                 </Field>
-                <Field label="Telp / HP Kantor / PIC *" error={errors.telepon_pic}>
+                <Field label="Telp / HP Kantor / PIC" error={errors.telepon_pic}>
                   <input type="tel" className="input-base" placeholder="0812-3456-7890" {...bind('telepon_pic')} />
                 </Field>
                 <Field label="Fax Kantor">
@@ -1035,7 +1033,12 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
                     className="input-base"
                     value={pabrik.website}
                     onChange={(e) => setPabrik((p) => ({ ...p, website: e.target.value }))}
-                    onBlur={() => setPabrik((p) => ({ ...p, website: normalizeUrl(p.website) }))}
+                    onBlur={() =>
+                      setPabrik((p) => ({
+                        ...p,
+                        website: isPlaceholderOrEmpty(p.website) ? p.website : normalizeUrl(p.website),
+                      }))
+                    }
                   />
                 </Field>
                 <Field label="Telp Pabrik">
@@ -1127,10 +1130,10 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
                     <Copy className="h-3 w-3" /> Samakan dengan Pemilik/Owner
                   </button>
                 </div>
-                <Field label="8. Penanggung Jawab / PIC *" error={errors.nama_pic}>
+                <Field label="8. Penanggung Jawab / PIC" error={errors.nama_pic}>
                   <input className="input-base" placeholder="Nama pimpinan / PIC" {...bind('nama_pic')} />
                 </Field>
-                <Field label="No. HP PIC *" error={errors.telepon_pic}>
+                <Field label="No. HP PIC" error={errors.telepon_pic}>
                   <input type="tel" className="input-base" placeholder="0812-3456-7890" {...bind('telepon_pic')} />
                 </Field>
               </div>
@@ -1546,7 +1549,7 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
                     placeholder="drive.google.com/drive/folders/..."
                     value={linkGdrive}
                     onChange={(e) => setLinkGdrive(e.target.value)}
-                    onBlur={() => setLinkGdrive(normalizeUrl(linkGdrive))}
+                    onBlur={() => setLinkGdrive(isPlaceholderOrEmpty(linkGdrive) ? linkGdrive : normalizeUrl(linkGdrive))}
                   />
                 </Field>
                 <Field label="Upload Berkas / Scan Legalitas (PDF maks 500 KB / Gambar)" error={errors.doc}>

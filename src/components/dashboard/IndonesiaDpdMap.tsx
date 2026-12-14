@@ -163,7 +163,6 @@ export default function IndonesiaDpdMap({
     [hoveredId, mappedPins],
   )
 
-  const topDpd = data[0] ?? null
   const viewBox = zoomJava ? '156 190 226 122' : '-25 0 845 360'
   const seaBg = dark ? '#0D1917' : '#F3F7F6'
 
@@ -556,30 +555,20 @@ export default function IndonesiaDpdMap({
                 </div>
               </div>
 
-              {topDpd && topDpd.total > 0 && (
-                <div className="mt-4 rounded-xl border border-[#D4A338]/40 bg-gold-50/70 p-3.5 dark:border-[#D4A338]/30 dark:bg-[#D4A338]/10">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-gold-700 dark:text-[#EED48E]">
-                    DPD Terbanyak
-                  </div>
-                  <div className="mt-1 flex items-center justify-between gap-2">
-                    <span className="font-bold text-slate-900 dark:text-white">{topDpd.name}</span>
-                    <span className="shrink-0 rounded-full bg-[#D4A338] px-2.5 py-0.5 text-xs font-bold text-[#08473F]">
-                      {topDpd.total.toLocaleString('id-ID')}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onSelectDpd(topDpd.id)}
-                    className="mt-2 text-xs font-semibold text-[#0D6E62] hover:underline dark:text-[#2DD4BF]"
-                  >
-                    Lihat detail {topDpd.shortName} →
-                  </button>
+              {/* Panduan Interaksi Bersih saat belum ada DPD terpilih */}
+              <div className="mt-4 rounded-xl border border-[#0D6E62]/20 bg-teal-50/50 p-4 dark:border-[#2DD4BF]/25 dark:bg-teal-500/10">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#08473F] dark:text-[#2DD4BF]">
+                  <MapPin className="h-4 w-4 shrink-0 text-[#D4A338]" />
+                  <span>Eksplorasi Sebaran Wilayah</span>
                 </div>
-              )}
+                <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Klik pin wilayah atau kotak label DPD pada peta di samping untuk melihat rincian jumlah anggota, komposisi skala usaha (UMKM/UKM/Besar), dan rasio ekspor per daerah.
+                </p>
+              </div>
             </div>
 
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3.5 text-xs leading-relaxed text-slate-600 dark:border-[#1F3834] dark:bg-[#0D1917]/60 dark:text-slate-300">
-              <strong>Tips Interaktif:</strong> Klik titik wilayah DPD atau kotak klaster pada peta untuk melihat detail komposisi, atau gunakan tombol <strong>Zoom Pulau Jawa (11 DPD)</strong> untuk tampilan lebih lega.
+              <strong>Tips Tampilan:</strong> Gunakan tombol <strong>Zoom Pulau Jawa (11 DPD)</strong> di atas peta agar klaster wilayah di Pulau Jawa terlihat lebih lega dan mudah diklik.
             </div>
           </div>
         )}

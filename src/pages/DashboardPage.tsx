@@ -10,6 +10,7 @@ import CompositionDonuts from '../components/dashboard/CompositionDonuts'
 import type { DonutSlice } from '../components/dashboard/CompositionDonuts'
 import ExportersTableWidget from '../components/dashboard/ExportersTableWidget'
 import type { ExporterRow } from '../components/dashboard/ExportersTableWidget'
+import ProgramParticipationChart from '../components/dashboard/ProgramParticipationChart'
 import RecentActivityWidget from '../components/dashboard/RecentActivityWidget'
 import { calculateMemberCompleteness } from '../utils/completeness'
 import { useAuth } from '../context/AuthContext'
@@ -266,6 +267,7 @@ export default function DashboardPage() {
       averageCompleteness,
       completeCount,
       incompleteCount,
+      activeScopedRows,
     }
   }, [anggotaList, dpdList, dpdMap, lockedDpd, isAdminDpd, selectedDpdId, dark])
 
@@ -357,6 +359,15 @@ export default function DashboardPage() {
         totalEksporUsd={stats.totalEksporUsd}
         scopeBadge={!isAdminDpd && selectedDpdId ? dpdName(selectedDpdId) : scopeLabel}
         total={stats.scopedTotal}
+        loading={showSkeleton}
+      />
+
+      {/* 3b. Bagan Analitik Partisipasi & Pemanfaatan Program Nasional HIMKI */}
+      <ProgramParticipationChart
+        members={stats.activeScopedRows}
+        scopeLabel={!isAdminDpd && selectedDpdId ? dpdName(selectedDpdId) : scopeLabel}
+        selectedDpdId={!isAdminDpd ? selectedDpdId : null}
+        dark={dark}
         loading={showSkeleton}
       />
 
