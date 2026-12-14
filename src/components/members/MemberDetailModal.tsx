@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Award, CheckCircle2, ExternalLink, FileText, FolderOpen, Loader2 } from 'lucide-react'
+import { Award, CheckCircle2, ExternalLink, FileText, FolderOpen, Loader2, Receipt, Trophy } from 'lucide-react'
 import Modal from '../Modal'
-import { CompanyLogo, EksporBadge, formatUsd, SkalaBadge, StatusBadge } from './MemberParts'
+import { CompanyLogo, EksporBadge, formatUsd, IuranBadge, normalizeRiwayatPartisipasi, SkalaBadge, StatusBadge } from './MemberParts'
 import { supabase } from '../../lib/supabase'
 import { formatCompanyName } from '../../lib/formatCompany'
 import { maskEmail, maskPhone } from '../../lib/mask'
@@ -56,6 +56,7 @@ export default function MemberDetailModal({ member, dpdName, onClose, onOpenKta 
   const safeProductPhotos = (member.foto_produk_urls ?? [])
     .map((u) => safeHttpUrl(u))
     .filter((u): u is string => Boolean(u))
+  const riwayatPartisipasi = normalizeRiwayatPartisipasi(member.riwayat_partisipasi)
 
   const openSignedFromBucket = async (path: string, primaryBucket: 'himki-dokumen' | 'himki-legalitas') => {
     setOpening(true)
@@ -174,7 +175,47 @@ export default function MemberDetailModal({ member, dpdName, onClose, onOpenKta 
             <SkalaBadge value={member.skala_usaha} />
             <StatusBadge value={member.status_keanggotaan} />
             <EksporBadge isEkspor={member.is_ekspor} />
+            <IuranBadge status={member.status_iuran} tahun={member.tahun_iuran_terakhir} />
           </div>
+        </div>
+      </div>
+
+      {/* Ringkasan Keaktifan Organisasi, Iuran & Partisipasi Program Nasional */}
+      <div className="mb-5 rounded-xl border border-[#0D6E62]/20 bg-teal-50/40 p-4 dark:border-[#1F3834] dark:bg-[#0D1917]/80">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5 dark:border-[#1F3834]">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#08473F] dark:text-[#2DD4BF]">
+            <Trophy className="h-4 w-4 text-[#D4A338]" />
+            Keaktifan Organisasi &amp; Partisipasi Program HIMKI
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <Receipt className="h-3.5 w-3.5 text-slate-400" />
+            <IuranBadge status={member.status_iuran} tahun={member.tahun_iuran_terakhir} />
+          </div>
+        </div>
+
+        <div className="mt-3">
+          {riwayatPartisipasi.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {riwayatPartisipasi.map((p) => (
+                <div
+                  key={p.id}
+                  className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-[#D4A338]/35 bg-white px-2.5 py-1.5 text-xs shadow-sm dark:border-[#D4A338]/30 dark:bg-[#132421]"
+                >
+                  <span className="font-bold text-[#08473F] dark:text-[#2DD4BF]">{p.kategori}</span>
+                  <span className="rounded bg-[#D4A338]/20 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#7E5918] dark:text-[#EED48E]">
+                    {p.tahun}
+                  </span>
+                  {p.keterangan && (
+                    <span className="text-slate-600 dark:text-slate-300">· {p.keterangan}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Belum ada catatan partisipasi pameran atau program nasional HIMKI (IFEX, TEI, HIMKI Academy, Bootcamp, Kurasi LPEI, dll.).
+            </p>
+          )}
         </div>
       </div>
 

@@ -18,7 +18,16 @@ import {
   Upload,
 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
-import { CompanyLogo, CompletenessMiniBar, EksporBadge, SkalaBadge, StatusBadge } from '../components/members/MemberParts'
+import {
+  CompanyLogo,
+  CompletenessMiniBar,
+  EksporBadge,
+  IuranBadge,
+  normalizeRiwayatPartisipasi,
+  ProgramBadges,
+  SkalaBadge,
+  StatusBadge,
+} from '../components/members/MemberParts'
 import MemberFormModal from '../components/members/MemberFormModal'
 import MemberDetailModal from '../components/members/MemberDetailModal'
 import ConfirmModal from '../components/members/ConfirmModal'
@@ -32,7 +41,7 @@ import { calculateMemberCompleteness } from '../utils/completeness'
 import { useAuth } from '../context/AuthContext'
 import { useUI } from '../context/UIContext'
 import { useToast } from '../context/ToastContext'
-import { BADAN_USAHA, SKALA_USAHA, STATUS_KEANGGOTAAN } from '../types/anggota'
+import { BADAN_USAHA, PROGRAM_PARTISIPASI_OPTIONS, SKALA_USAHA, STATUS_KEANGGOTAAN } from '../types/anggota'
 import type { Anggota } from '../types/anggota'
 import type { Dpd } from '../types'
 
@@ -43,13 +52,13 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const
 
 // Kolom minimal untuk tampilan tabel utama & kalkulasi skor kelengkapan (hemat Supabase egress)
 const MEMBER_LIST_COLS =
-  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, status_keanggotaan, is_ekspor, logo_url, created_at, tahun_berdiri, nomor_npwp, nama_owner, kategori_produk, bidang_usaha, kapasitas_container_bulan, tenaga_kerja_tetap, sertifikat_dimiliki'
+  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, status_keanggotaan, is_ekspor, logo_url, created_at, tahun_berdiri, nomor_npwp, nama_owner, kategori_produk, bidang_usaha, kapasitas_container_bulan, tenaga_kerja_tetap, sertifikat_dimiliki, status_iuran, tahun_iuran_terakhir, riwayat_partisipasi'
 const MEMBER_LIST_COLS_FALLBACK =
   'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, status_keanggotaan, logo_url, created_at'
 const MEMBER_EXPORT_COLS =
   'id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, kota_kabupaten, alamat_lengkap, nama_pic, email_utama, telepon_pic, website_url, katalog_url, status_keanggotaan, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, logo_url'
 const MEMBER_FULL_COLS =
-  'id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, alamat_lengkap, kota_kabupaten, email_utama, telepon_pic, nama_pic, website_url, katalog_url, status_keanggotaan, logo_url, dokumen_legalitas_url, tanggal_terbit_kta, berlaku_sampai, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, created_at, status_badan_usaha, tahun_berdiri, nomor_npwp, alamat_npwp, fax_kantor, alamat_pabrik, alamat_showroom, nama_owner, no_hp_owner, omset_tahunan_idr, pasar_dalam_negeri_persen, pasar_luar_negeri_persen, bidang_usaha, produk_detail, merek_produk, kategori_produk, kebutuhan_bahan_baku, kapasitas_pcs_bulan, kapasitas_container_bulan, tenaga_kerja_tetap, tenaga_kerja_tidak_tetap, dokumen_legalitas, sertifikat_dimiliki, foto_produk_urls'
+  'id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, alamat_lengkap, kota_kabupaten, email_utama, telepon_pic, nama_pic, website_url, katalog_url, status_keanggotaan, logo_url, dokumen_legalitas_url, tanggal_terbit_kta, berlaku_sampai, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, created_at, status_badan_usaha, tahun_berdiri, nomor_npwp, alamat_npwp, fax_kantor, alamat_pabrik, alamat_showroom, nama_owner, no_hp_owner, omset_tahunan_idr, pasar_dalam_negeri_persen, pasar_luar_negeri_persen, bidang_usaha, produk_detail, merek_produk, kategori_produk, kebutuhan_bahan_baku, kapasitas_pcs_bulan, kapasitas_container_bulan, tenaga_kerja_tetap, tenaga_kerja_tidak_tetap, dokumen_legalitas, sertifikat_dimiliki, foto_produk_urls, status_iuran, tahun_iuran_terakhir, riwayat_partisipasi'
 const MEMBER_FULL_COLS_FALLBACK =
   'id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, alamat_lengkap, kota_kabupaten, email_utama, telepon_pic, nama_pic, website_url, katalog_url, status_keanggotaan, logo_url, dokumen_legalitas_url, tanggal_terbit_kta, berlaku_sampai, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, created_at'
 
@@ -61,8 +70,9 @@ interface Filters {
   status: string
   ekspor: string
   completeness: string
+  program: string
 }
-const EMPTY: Filters = { search: '', dpd: '', badan: '', skala: '', status: '', ekspor: '', completeness: '' }
+const EMPTY: Filters = { search: '', dpd: '', badan: '', skala: '', status: '', ekspor: '', completeness: '', program: '' }
 
 function buildPageNumbers(current: number, totalPages: number): (number | 'ellipsis')[] {
   if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i)
@@ -178,7 +188,7 @@ export default function MembersPage() {
         .range(page * pageSize, page * pageSize + pageSize - 1)
     }
 
-    const runCompletenessFilteredQuery = async (cols: string) => {
+    const runClientFilteredQuery = async (cols: string) => {
       const batchSize = 1000
       const all: Anggota[] = []
       let from = 0
@@ -206,8 +216,24 @@ export default function MembersPage() {
         from += batchSize
       }
       const matched = all.filter((m) => {
-        const { score } = calculateMemberCompleteness(m)
-        return filters.completeness === 'complete' ? score >= 80 : score < 80
+        if (filters.completeness) {
+          const { score } = calculateMemberCompleteness(m)
+          const compOk = filters.completeness === 'complete' ? score >= 80 : score < 80
+          if (!compOk) return false
+        }
+        if (filters.program) {
+          const list = normalizeRiwayatPartisipasi(m.riwayat_partisipasi)
+          if (filters.program === 'pernah' && list.length === 0) return false
+          if (filters.program === 'belum' && list.length > 0) return false
+          if (
+            filters.program !== 'pernah' &&
+            filters.program !== 'belum' &&
+            !list.some((p) => p.kategori === filters.program)
+          ) {
+            return false
+          }
+        }
+        return true
       })
       return {
         data: matched.slice(page * pageSize, page * pageSize + pageSize),
@@ -217,7 +243,7 @@ export default function MembersPage() {
     }
 
     void (async () => {
-      const runner = filters.completeness ? runCompletenessFilteredQuery : runPagedQuery
+      const runner = filters.completeness || filters.program ? runClientFilteredQuery : runPagedQuery
       let res = await runner(MEMBER_LIST_COLS)
       if (res.error) {
         res = await runner(MEMBER_LIST_COLS_FALLBACK)
@@ -240,6 +266,7 @@ export default function MembersPage() {
     filters.status,
     filters.ekspor,
     filters.completeness,
+    filters.program,
     debouncedSearch,
     page,
     pageSize,
@@ -291,6 +318,7 @@ export default function MembersPage() {
       filters.status ||
       filters.ekspor ||
       filters.completeness ||
+      filters.program ||
       (!isAdminDpd && filters.dpd),
   )
   const reset = () => {
@@ -545,7 +573,7 @@ export default function MembersPage() {
             className="input-base pl-10"
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
           <div className="relative">
             <select
               value={lockedDpd || filters.dpd}
@@ -580,6 +608,16 @@ export default function MembersPage() {
             <option value="">Semua Kelengkapan</option>
             <option value="complete">Data Lengkap (≥ 80%)</option>
             <option value="incomplete">Belum Lengkap (&lt; 80%)</option>
+          </select>
+          <select value={filters.program} onChange={(e) => setFilter('program', e.target.value)} aria-label="Filter Partisipasi Program" className="input-base">
+            <option value="">Semua Partisipasi</option>
+            <option value="pernah">Pernah Ikut Pameran/Program</option>
+            <option value="belum">Belum Pernah Ikut Program</option>
+            <optgroup label="Kategori Program">
+              {PROGRAM_PARTISIPASI_OPTIONS.map((p) => (
+                <option key={p} value={p}>{p}</option>
+              ))}
+            </optgroup>
           </select>
         </div>
         {hasActive && (
@@ -653,7 +691,9 @@ export default function MembersPage() {
                               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                                 <span>{m.nomor_anggota}</span>
                                 <EksporBadge isEkspor={m.is_ekspor} />
+                                <IuranBadge status={m.status_iuran} tahun={m.tahun_iuran_terakhir} hideWhenEmpty />
                               </div>
+                              <ProgramBadges items={m.riwayat_partisipasi} max={2} />
                               {m.kategori_produk && (
                                 <div className="mt-0.5 max-w-xs truncate text-[11px] text-slate-400" title={m.kategori_produk}>
                                   {m.kategori_produk}
@@ -712,7 +752,9 @@ export default function MembersPage() {
                       <SkalaBadge value={m.skala_usaha} />
                       <StatusBadge value={m.status_keanggotaan} />
                       <EksporBadge isEkspor={m.is_ekspor} />
+                      <IuranBadge status={m.status_iuran} tahun={m.tahun_iuran_terakhir} hideWhenEmpty />
                     </div>
+                    <ProgramBadges items={m.riwayat_partisipasi} max={3} />
                     <CompletenessMiniBar member={m} />
                     <div className="mt-3 text-sm">
                       <div>{m.nama_pic}</div>

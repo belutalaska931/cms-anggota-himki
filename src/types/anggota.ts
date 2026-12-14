@@ -2,6 +2,23 @@ export const BADAN_USAHA = ['PT', 'CV', 'UD', 'FA', 'Koperasi', 'Lainnya'] as co
 export const SKALA_USAHA = ['UMKM', 'UKM', 'Menengah', 'PT Besar'] as const
 export const STATUS_KEANGGOTAAN = ['Aktif', 'Non-Aktif', 'Pending Verifikasi'] as const
 
+export const STATUS_IURAN = [
+  'Lunas',
+  'Menunggu Pembayaran',
+  'Menunggak',
+  'Belum Terdata',
+] as const
+
+export const PROGRAM_PARTISIPASI_OPTIONS = [
+  'IFEX',
+  'Trade Expo Indonesia (TEI)',
+  'HIMKI Academy',
+  'Furniture Bootcamp',
+  'Kurasi / PKE LPEI',
+  'Misi Dagang / Pameran Luar Negeri',
+  'Lainnya',
+] as const
+
 export const STATUS_BADAN_USAHA_OPTIONS = [
   'Swasta Nasional',
   'BUMN',
@@ -51,6 +68,15 @@ export const NEGARA_EKSPOR_POPULER = [
 export type BadanUsaha = (typeof BADAN_USAHA)[number]
 export type SkalaUsaha = (typeof SKALA_USAHA)[number]
 export type StatusKeanggotaan = (typeof STATUS_KEANGGOTAAN)[number]
+export type StatusIuran = (typeof STATUS_IURAN)[number]
+export type ProgramPartisipasiKategori = (typeof PROGRAM_PARTISIPASI_OPTIONS)[number]
+
+export interface RiwayatPartisipasiItem {
+  id: string
+  kategori: string
+  tahun: number
+  keterangan: string
+}
 
 export interface AlamatPabrik {
   alamat: string
@@ -147,6 +173,10 @@ export interface Anggota {
   dokumen_legalitas?: DokumenLegalitasJson | null
   sertifikat_dimiliki?: string[] | null
   foto_produk_urls?: string[] | null
+  // Keaktifan Organisasi, Iuran & Partisipasi Program HIMKI
+  status_iuran?: StatusIuran | null
+  tahun_iuran_terakhir?: number | null
+  riwayat_partisipasi?: RiwayatPartisipasiItem[] | null
   dpd?: { id: string; name: string } | null
 }
 

@@ -1,4 +1,4 @@
-import { BookOpen, LayoutDashboard, ShieldCheck, Users } from 'lucide-react'
+import { BookOpen, Landmark, LayoutDashboard, ShieldCheck, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { UserRole } from '../types'
 
@@ -12,6 +12,7 @@ export interface NavItem {
 export const navItems: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/anggota', label: 'Data Anggota', icon: Users },
+  { to: '/dpd-governance', label: 'Tata Kelola 18 DPD', icon: Landmark },
   { to: '/admin-dpd', label: 'Manajemen Admin DPD', icon: ShieldCheck, roles: ['superadmin_dpp'] },
   { to: '/petunjuk', label: 'Petunjuk Penggunaan', icon: BookOpen },
 ]

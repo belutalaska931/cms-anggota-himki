@@ -8,6 +8,7 @@ import LoginPage from './pages/LoginPage'
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const MembersPage = lazy(() => import('./pages/MembersPage'))
+const DpdGovernancePage = lazy(() => import('./pages/DpdGovernancePage'))
 const AdminDpdPage = lazy(() => import('./pages/AdminDpdPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const HelpPage = lazy(() => import('./pages/HelpPage'))
@@ -65,6 +66,14 @@ export default function App() {
               element={
                 <Suspense fallback={<PageFallback />}>
                   <MembersPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/dpd-governance"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <DpdGovernancePage />
                 </Suspense>
               }
             />

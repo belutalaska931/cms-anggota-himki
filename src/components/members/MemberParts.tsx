@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FALLBACK_LOGO } from '../../lib/mask'
 import { calculateMemberCompleteness } from '../../utils/completeness'
 import type { CompletenessInput } from '../../utils/completeness'
-import type { SkalaUsaha, StatusKeanggotaan } from '../../types/anggota'
+import type { RiwayatPartisipasiItem, SkalaUsaha, StatusIuran, StatusKeanggotaan } from '../../types/anggota'
 
 export function CompanyLogo({ url, name, size = 40 }: { url: string | null; name: string; size?: number }) {
   const [failed, setFailed] = useState(false)
@@ -81,6 +81,94 @@ export function CompletenessMiniBar({ member }: { member: CompletenessInput }) {
         <div className={`h-full rounded-full ${barCls}`} style={{ width: `${score}%` }} />
       </div>
       <span className={`text-[11px] font-bold ${textCls}`}>{score}%</span>
+    </div>
+  )
+}
+
+export function normalizeRiwayatPartisipasi(raw: unknown): RiwayatPartisipasiItem[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item, idx) => ({
+      id: typeof item.id === 'string' && item.id ? item.id : `part-${idx}`,
+      kategori: typeof item.kategori === 'string' ? item.kategori.trim() : '',
+      tahun: Number.isFinite(Number(item.tahun)) ? Math.round(Number(item.tahun)) : new Date().getFullYear(),
+      keterangan: typeof item.keterangan === 'string' ? item.keterangan.trim() : '',
+    }))
+    .filter((item) => item.kategori.length > 0)
+    .sort((a, b) => b.tahun - a.tahun || a.kategori.localeCompare(b.kategori))
+}
+
+const iuranStyle: Record<StatusIuran, string> = {
+  Lunas: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-500/15 dark:text-emerald-300',
+  'Menunggu Pembayaran':
+    'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-500/15 dark:text-amber-300',
+  Menunggak: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/70 dark:bg-rose-500/15 dark:text-rose-300',
+  'Belum Terdata':
+    'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+}
+
+export function IuranBadge({
+  status,
+  tahun,
+  hideWhenEmpty = false,
+}: {
+  status?: StatusIuran | null
+  tahun?: number | null
+  hideWhenEmpty?: boolean
+}) {
+  const effective: StatusIuran = status && status in iuranStyle ? status : 'Belum Terdata'
+  if (hideWhenEmpty && effective === 'Belum Terdata') return null
+  const label = tahun ? `Iuran ${effective} (${tahun})` : `Iuran ${effective}`
+  return (
+    <span
+      className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${iuranStyle[effective]}`}
+    >
+      {label}
+    </span>
+  )
+}
+
+function shortProgramName(kategori: string): string {
+  if (kategori === 'Trade Expo Indonesia (TEI)') return 'TEI'
+  if (kategori === 'Misi Dagang / Pameran Luar Negeri') return 'Misi Dagang'
+  if (kategori === 'Kurasi / PKE LPEI') return 'Kurasi/LPEI'
+  return kategori
+}
+
+export function ProgramBadges({
+  items,
+  max = 2,
+}: {
+  items?: RiwayatPartisipasiItem[] | null
+  max?: number
+}) {
+  const list = normalizeRiwayatPartisipasi(items)
+  if (list.length === 0) return null
+  const visible = list.slice(0, max)
+  const rest = list.length - visible.length
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1">
+      {visible.map((p) => (
+        <span
+          key={p.id}
+          title={`${p.kategori} (${p.tahun})${p.keterangan ? ` · ${p.keterangan}` : ''}`}
+          className="inline-flex items-center rounded-full bg-[#D4A338]/15 px-2 py-0.5 text-[10px] font-semibold text-[#7E5918] dark:bg-[#D4A338]/20 dark:text-[#EED48E]"
+        >
+          {shortProgramName(p.kategori)} {p.tahun}
+        </span>
+      ))}
+      {rest > 0 && (
+        <span
+          title={list
+            .slice(max)
+            .map((p) => `${p.kategori} (${p.tahun})`)
+            .join(', ')}
+          className="inline-flex items-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-[#1F3834] dark:text-slate-300"
+        >
+          +{rest}
+        </span>
+      )}
     </div>
   )
 }

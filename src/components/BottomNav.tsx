@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext'
 import { itemsForRole } from './navItems'
 
 const shortLabel: Record<string, string> = {
+  '/dpd-governance': '18 DPD',
   '/admin-dpd': 'Admin DPD',
   '/petunjuk': 'Panduan',
   '/anggota': 'Anggota',

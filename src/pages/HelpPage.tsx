@@ -5,6 +5,7 @@ import {
   BarChart3,
   Building2,
   ChevronDown,
+  Landmark,
   Layers,
   ShieldCheck,
   Sparkles,
@@ -197,6 +198,25 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
           ),
         },
         {
+          q: 'Mencatat Status Iuran Tahunan & Log Partisipasi Program Nasional',
+          a: (
+            <Steps>
+              <li>
+                Buka modal <strong>Tambah / Edit Anggota</strong> lalu pilih tab <strong>6. Program &amp; Iuran</strong>.
+              </li>
+              <li>
+                Atur <strong>Status Iuran Tahunan</strong> (<code>Lunas</code>, <code>Menunggu Pembayaran</code>, <code>Menunggak</code>, atau <code>Belum Terdata</code>) beserta <strong>Tahun Iuran Terakhir</strong>.
+              </li>
+              <li>
+                Pada bagian <strong>Log Partisipasi &amp; Benefit Program Nasional</strong>, pilih cepat kategori program (<em>IFEX</em>, <em>Trade Expo Indonesia (TEI)</em>, <em>HIMKI Academy</em>, <em>Furniture Bootcamp</em>, <em>Kurasi / PKE LPEI</em>, <em>Misi Dagang / Pameran Luar Negeri</em>, atau <em>Lainnya</em>), masukkan <strong>Tahun</strong> dan <strong>Keterangan/Peran</strong> (misal: <em>Exhibitor Hall 9</em>), lalu klik <strong>Tambah Log</strong>.
+              </li>
+              <li>
+                Badge riwayat program dan status iuran akan tampil di tabel &amp; <strong>Detail Anggota</strong>. Di halaman <em>Data Anggota</em>, gunakan dropdown <strong>Semua Partisipasi</strong> untuk menyaring anggota yang <em>Pernah Ikut Pameran/Program</em>, <em>Belum Pernah Ikut Program</em>, atau program tertentu untuk keperluan kurasi.
+              </li>
+            </Steps>
+          ),
+        },
+        {
           q: 'Menonaktifkan Anggota vs Penghapusan Permanen Data',
           a: (
             <Bullets>
@@ -284,6 +304,68 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
               <li>Pilih <strong>Profil Saya</strong> untuk mengganti foto profil (otomatis dipotong kotak <code>256×256px</code> dan dikompres &lt; 40 KB) atau mengubah <strong>Nama Lengkap</strong>.</li>
               <li>Pilih <strong>Pengaturan</strong> untuk mengganti kata sandi baru (minimal 8 karakter).</li>
               <li>Pilih <strong>Keluar</strong> untuk mengakhiri sesi dengan aman.</li>
+            </Steps>
+          ),
+        },
+      ],
+    },
+    {
+      id: 'dpd-governance',
+      label: '6. Tata Kelola 18 DPD',
+      icon: Landmark,
+      items: [
+        {
+          q: 'Membaca Health Score DPD (0–100%) & Hak Akses Pengelolaan',
+          a: (
+            <Bullets>
+              <li>
+                Buka menu <strong>Tata Kelola 18 DPD</strong> di sidebar untuk memantau scorecard seluruh 18 DPD secara terpusat.
+              </li>
+              <li>
+                <strong>Hak Akses:</strong> <strong>Superadmin IT</strong> dan <strong>Admin Sekretariat DPP</strong> dapat melihat sekaligus mengedit data seluruh 18 DPD. <strong>Admin DPD</strong> melihat ringkasan nasional dan dapat mengedit profil, aset showroom, serta program milik <strong>DPD wilayahnya sendiri</strong> (ditandai badge <em>Wilayah Anda</em>).
+              </li>
+              <li>
+                <strong>Formula Health Score (0–100%):</strong> Dihitung otomatis dari data riil — <strong>40%</strong> rata-rata kelengkapan data anggota DPD tersebut, <strong>30%</strong> kelengkapan profil SK (Ketua DPD, Nomor SK, Masa Bakti, Alamat Sekretariat), dan <strong>30%</strong> keaktifan organisasi (anggota aktif &gt; 0 &amp; memiliki aset showroom atau program daerah).
+              </li>
+            </Bullets>
+          ),
+        },
+        {
+          q: 'Memahami Tracker Masa Bakti SK & Countdown Alert Musda',
+          a: (
+            <Bullets>
+              <li>
+                <strong>Merah (Wajib Musda / Masa Bakti Habis):</strong> Tanggal berakhir masa bakti SK sudah lewat atau tersisa <strong>&lt; 90 hari (H-3 bulan)</strong>.
+              </li>
+              <li>
+                <strong>Kuning (Persiapan Musda):</strong> Sisa masa bakti SK berada pada rentang <strong>90–180 hari (H-6 bulan)</strong>.
+              </li>
+              <li>
+                <strong>Hijau (SK Aktif):</strong> Sisa masa bakti SK masih <strong>&gt; 180 hari</strong>.
+              </li>
+              <li>
+                <strong>Abu-abu (SK Belum Diinput):</strong> Tanggal berakhir masa bakti SK belum diisi oleh pengurus.
+              </li>
+              <li>
+                Klik kartu <strong>Perlu Perhatian Musda</strong> atau nama DPD di banner peringatan untuk langsung membuka detail SK dan memperbarui hasil Musda.
+              </li>
+            </Bullets>
+          ),
+        },
+        {
+          q: 'Mengelola Profil SK, Direktori Aset Showroom & Program Daerah DPD',
+          a: (
+            <Steps>
+              <li>Klik baris/kartu DPD pada tabel scorecard (atau tombol <strong>Kelola</strong>) untuk membuka modal 3 bagian.</li>
+              <li>
+                <strong>1. Profil &amp; SK Kepengurusan:</strong> Isi nama Ketua &amp; Sekretaris DPD, alamat/email/HP sekretariat, Nomor SK DPP, Tanggal SK, dan Tanggal Berakhir Masa Bakti.
+              </li>
+              <li>
+                <strong>2. Aset &amp; Showroom:</strong> Catat aset bersama atau sentra daerah (misal: <em>Furniparc Solo Raya</em>) lengkap dengan lokasi, status kepemilikan/kemitraan, dan keterangan.
+              </li>
+              <li>
+                <strong>3. Program Daerah:</strong> Catat agenda pembinaan lokal DPD (nama kegiatan, periode, jumlah peserta UKM, dan status <code>Terlaksana</code> / <code>Rencana</code>), lalu klik <strong>Simpan Perubahan DPD</strong>.
+              </li>
             </Steps>
           ),
         },

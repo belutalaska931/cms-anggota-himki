@@ -6,9 +6,40 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   admin_dpd: 'Admin DPD',
 }
 
+export interface DpdAsetShowroom {
+  id: string
+  nama: string
+  lokasi: string
+  status_kepemilikan: string
+  keterangan: string
+}
+
+export type ProgramDaerahStatus = 'Terlaksana' | 'Rencana'
+
+export interface DpdProgramDaerah {
+  id: string
+  nama_kegiatan: string
+  periode: string
+  jumlah_peserta: number
+  status: ProgramDaerahStatus
+}
+
 export interface Dpd {
   id: string
   name: string
+}
+
+export interface DpdGovernance extends Dpd {
+  ketua_dpd?: string | null
+  sekretaris_dpd?: string | null
+  alamat_sekretariat?: string | null
+  email_sekretariat?: string | null
+  telepon_sekretariat?: string | null
+  nomor_sk?: string | null
+  tanggal_sk?: string | null
+  masa_bakti_selesai?: string | null
+  aset_showroom?: DpdAsetShowroom[] | null
+  program_daerah?: DpdProgramDaerah[] | null
 }
 
 export interface Profile {

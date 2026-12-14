@@ -13,11 +13,12 @@ import {
   MapPin,
   Plus,
   Trash2,
+  Trophy,
   Users,
   X,
 } from 'lucide-react'
 import Modal from '../Modal'
-import { CompanyLogo } from './MemberParts'
+import { CompanyLogo, IuranBadge, normalizeRiwayatPartisipasi } from './MemberParts'
 import { supabase } from '../../lib/supabase'
 import {
   compressLogoImage,
@@ -41,9 +42,11 @@ import {
   BIDANG_PENDUKUNG_OPTIONS,
   DOKUMEN_LEGALITAS_OPTIONS,
   NEGARA_EKSPOR_POPULER,
+  PROGRAM_PARTISIPASI_OPTIONS,
   SERTIFIKAT_OPTIONS,
   SKALA_USAHA,
   STATUS_BADAN_USAHA_OPTIONS,
+  STATUS_IURAN,
   STATUS_KEANGGOTAAN,
 } from '../../types/anggota'
 import type {
@@ -56,7 +59,9 @@ import type {
   DokumenLegalitasJson,
   KebutuhanBahanBakuJson,
   ProdukDetailJson,
+  RiwayatPartisipasiItem,
   SkalaUsaha,
+  StatusIuran,
   StatusKeanggotaan,
 } from '../../types/anggota'
 import type { Dpd } from '../../types'
@@ -70,7 +75,7 @@ const IMG_TYPES: Record<string, string> = {
   'image/webp': 'webp',
 }
 
-type TabKey = 'profil' | 'alamat' | 'pimpinan' | 'bidang' | 'dokumen'
+type TabKey = 'profil' | 'alamat' | 'pimpinan' | 'bidang' | 'dokumen' | 'organisasi'
 
 const TABS: { key: TabKey; label: string; short: string; icon: typeof Building2 }[] = [
   { key: 'profil', label: '1. Profil & Legalitas', short: 'Profil', icon: Building2 },
@@ -78,6 +83,7 @@ const TABS: { key: TabKey; label: string; short: string; icon: typeof Building2 
   { key: 'pimpinan', label: '3. Pimpinan & Pasar', short: 'Pimpinan', icon: Users },
   { key: 'bidang', label: '4. Bidang & Kapasitas', short: 'Bidang', icon: Factory },
   { key: 'dokumen', label: '5. Dokumen & Foto', short: 'Dokumen', icon: FileCheck2 },
+  { key: 'organisasi', label: '6. Program & Iuran', short: 'Program', icon: Trophy },
 ]
 
 interface CoreForm {
@@ -106,7 +112,9 @@ interface CoreForm {
   nama_pic: string
 }
 
-type Errors = Partial<Record<keyof CoreForm | 'logo' | 'doc' | 'link_gdrive' | 'pabrik_website', string>>
+type Errors = Partial<
+  Record<keyof CoreForm | 'logo' | 'doc' | 'link_gdrive' | 'pabrik_website' | 'tahun_iuran_terakhir', string>
+>
 
 const URL_ERROR = 'Alamat tidak valid (contoh: namaperusahaan.com)'
 
@@ -131,9 +139,10 @@ const FIELD_TAB_MAP: Partial<Record<keyof Errors, TabKey>> = {
   nama_pic: 'pimpinan',
   doc: 'dokumen',
   link_gdrive: 'dokumen',
+  tahun_iuran_terakhir: 'organisasi',
 }
 
-function validate(f: CoreForm, linkGdrive: string, pabrikWebsite: string): Errors {
+function validate(f: CoreForm, linkGdrive: string, pabrikWebsite: string, tahunIuran: string): Errors {
   const e: Errors = {}
   const req = (k: keyof CoreForm, msg: string) => {
     if (!f[k].trim()) e[k] = msg
@@ -171,6 +180,12 @@ function validate(f: CoreForm, linkGdrive: string, pabrikWebsite: string): Error
   if (f.berlaku_sampai && !parseDateOnly(f.berlaku_sampai)) e.berlaku_sampai = 'Tanggal tidak valid'
   else if (f.tanggal_terbit_kta && f.berlaku_sampai && f.berlaku_sampai < f.tanggal_terbit_kta) {
     e.berlaku_sampai = 'Tanggal berlaku harus setelah tanggal terbit'
+  }
+  if (tahunIuran.trim()) {
+    const yr = Number(tahunIuran)
+    if (!/^\d{4}$/.test(tahunIuran.trim()) || yr < 1990 || yr > 2100) {
+      e.tahun_iuran_terakhir = 'Masukkan tahun iuran 4 digit yang valid'
+    }
   }
   return e
 }
@@ -342,6 +357,18 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
   const [newPhotos, setNewPhotos] = useState<{ file: File; previewUrl: string; sizeText: string }[]>([])
   const [compressingPhoto, setCompressingPhoto] = useState(false)
 
+  // Tab 6: Keaktifan Organisasi, Status Iuran & Partisipasi Program HIMKI
+  const [statusIuran, setStatusIuran] = useState<StatusIuran>(member?.status_iuran ?? 'Belum Terdata')
+  const [tahunIuran, setTahunIuran] = useState(
+    member?.tahun_iuran_terakhir ? String(member.tahun_iuran_terakhir) : '',
+  )
+  const [riwayatPartisipasi, setRiwayatPartisipasi] = useState<RiwayatPartisipasiItem[]>(() =>
+    normalizeRiwayatPartisipasi(member?.riwayat_partisipasi),
+  )
+  const [progKategori, setProgKategori] = useState<string>(PROGRAM_PARTISIPASI_OPTIONS[0])
+  const [progTahun, setProgTahun] = useState<string>(String(new Date().getFullYear()))
+  const [progKeterangan, setProgKeterangan] = useState('')
+
   // Logo
   const [logoInfo, setLogoInfo] = useState<CompressedLogoResult | null>(null)
   const [compressingLogo, setCompressingLogo] = useState(false)
@@ -397,6 +424,24 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
       setSertifikat((prev) => [...prev, clean])
     }
     setCustomSertifikat('')
+  }
+
+  const addPartisipasiProgram = () => {
+    const tahunNum = Number(progTahun.trim())
+    if (!/^\d{4}$/.test(progTahun.trim()) || tahunNum < 1990 || tahunNum > 2100) {
+      toast.error('Masukkan tahun partisipasi 4 digit yang valid (contoh: 2026).')
+      return
+    }
+    const item: RiwayatPartisipasiItem = {
+      id: crypto.randomUUID(),
+      kategori: progKategori,
+      tahun: tahunNum,
+      keterangan: progKeterangan.trim(),
+    }
+    setRiwayatPartisipasi((prev) =>
+      [item, ...prev].sort((a, b) => b.tahun - a.tahun || a.kategori.localeCompare(b.kategori)),
+    )
+    setProgKeterangan('')
   }
 
   const handleLogoChange = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -520,7 +565,7 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
       setPabrik((p) => ({ ...p, website: normPabrikWebsite }))
     }
 
-    const errs = validate(prepared, normGdrive, normPabrikWebsite)
+    const errs = validate(prepared, normGdrive, normPabrikWebsite, tahunIuran)
     setErrors(errs)
     const errKeys = Object.keys(errs) as (keyof Errors)[]
     if (errKeys.length > 0) {
@@ -639,6 +684,10 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
         dokumen_legalitas: dokPayload,
         sertifikat_dimiliki: sertifikat,
         foto_produk_urls: finalPhotoUrls,
+        // Keaktifan Organisasi, Iuran & Partisipasi Program HIMKI
+        status_iuran: statusIuran,
+        tahun_iuran_terakhir: tahunIuran.trim() ? Number(tahunIuran) : null,
+        riwayat_partisipasi: riwayatPartisipasi,
       }
 
       const { error } = member
@@ -646,6 +695,11 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
         : await supabase.from('anggota').insert(payload)
       if (error) {
         if (error.code === '23505') throw new Error('Nomor anggota sudah digunakan.')
+        if (error.message.toLowerCase().includes('column') || error.code === '42703') {
+          throw new Error(
+            'Kolom iuran/partisipasi program belum tersedia di database. Jalankan migrasi supabase/migrations/2026_governance_phase1.sql di Supabase SQL Editor.',
+          )
+        }
         throw new Error(error.message)
       }
 
@@ -715,6 +769,15 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
               <Icon className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden sm:inline">{t.label}</span>
               <span className="sm:hidden">{t.short}</span>
+              {t.key === 'organisasi' && riwayatPartisipasi.length > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    active ? 'bg-white/20 text-current' : 'bg-[#D4A338]/20 text-[#7E5918] dark:text-[#EED48E]'
+                  }`}
+                >
+                  {riwayatPartisipasi.length}
+                </span>
+              )}
               {hasErr && <span className="h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />}
             </button>
           )
@@ -1637,6 +1700,149 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
                   </label>
                 )}
               </div>
+            </SectionCard>
+          </div>
+        )}
+
+        {/* ==================== TAB 6: KEAKTIFAN ORGANISASI, IURAN & PARTISIPASI PROGRAM HIMKI ==================== */}
+        {activeTab === 'organisasi' && (
+          <div className="space-y-4">
+            <SectionCard
+              title="Status Iuran Tahunan Anggota"
+              action={
+                <IuranBadge
+                  status={statusIuran}
+                  tahun={tahunIuran.trim() ? Number(tahunIuran) : null}
+                />
+              }
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Status Iuran Tahunan">
+                  <select
+                    className="input-base"
+                    value={statusIuran}
+                    onChange={(e) => setStatusIuran(e.target.value as StatusIuran)}
+                  >
+                    {STATUS_IURAN.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Tahun Iuran Terakhir (4 digit)" error={errors.tahun_iuran_terakhir}>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder={`contoh: ${new Date().getFullYear()}`}
+                    className="input-base"
+                    value={tahunIuran}
+                    onChange={(e) => setTahunIuran(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  />
+                </Field>
+              </div>
+            </SectionCard>
+
+            <SectionCard title="Log Partisipasi & Benefit Program Nasional HIMKI">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Pilih Cepat Kategori Program
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {PROGRAM_PARTISIPASI_OPTIONS.map((opt) => {
+                    const selected = progKategori === opt
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setProgKategori(opt)}
+                        className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                          selected
+                            ? 'border-[#0D6E62] bg-[#0D6E62] text-white dark:border-[#D4A338] dark:bg-[#D4A338] dark:text-[#08473F]'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-300'
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-12">
+                <div className="sm:col-span-3">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Tahun *
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    className="input-base py-2 text-xs"
+                    placeholder="2026"
+                    value={progTahun}
+                    onChange={(e) => setProgTahun(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  />
+                </div>
+                <div className="sm:col-span-6">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Keterangan / Peran (opsional)
+                  </label>
+                  <input
+                    type="text"
+                    className="input-base py-2 text-xs"
+                    placeholder="misal: Exhibitor Hall 9, Peserta Kurasi, Delegasi Misi Dagang"
+                    value={progKeterangan}
+                    onChange={(e) => setProgKeterangan(e.target.value)}
+                    onKeyDown={handleKeyDownAdd(addPartisipasiProgram)}
+                  />
+                </div>
+                <div className="flex items-end sm:col-span-3">
+                  <button
+                    type="button"
+                    onClick={addPartisipasiProgram}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0D6E62] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#095249] dark:bg-[#D4A338] dark:text-[#08473F] dark:hover:bg-[#E3BC5A]"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Tambah Log
+                  </button>
+                </div>
+              </div>
+
+              {riwayatPartisipasi.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-xs text-slate-500 dark:border-[#1F3834] dark:bg-[#132421]/60 dark:text-slate-400">
+                  Belum ada log partisipasi program. Pilih kategori di atas lalu klik <strong>Tambah Log</strong>.
+                </div>
+              ) : (
+                <div className="space-y-2 pt-1">
+                  {riwayatPartisipasi.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs dark:border-[#1F3834] dark:bg-[#132421]"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-[#0D6E62]/10 px-2.5 py-0.5 font-semibold text-[#08473F] dark:bg-[#2DD4BF]/15 dark:text-[#2DD4BF]">
+                          {item.kategori}
+                        </span>
+                        <span className="rounded bg-[#D4A338]/20 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#7E5918] dark:text-[#EED48E]">
+                          {item.tahun}
+                        </span>
+                        {item.keterangan && (
+                          <span className="text-slate-600 dark:text-slate-300">{item.keterangan}</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setRiwayatPartisipasi((prev) => prev.filter((x) => x.id !== item.id))}
+                        aria-label={`Hapus log ${item.kategori} ${item.tahun}`}
+                        className="shrink-0 rounded p-1 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </SectionCard>
           </div>
         )}
