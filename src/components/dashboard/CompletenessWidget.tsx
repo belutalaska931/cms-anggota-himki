@@ -27,15 +27,18 @@ export default function CompletenessWidget({
 
   return (
     <div className="card relative overflow-hidden p-5">
-      <div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#0D6E62] to-[#D4A338]" />
+      <div className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: 'var(--accent-primary)' }} />
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#0D6E62] dark:bg-teal-500/15 dark:text-[#2DD4BF]">
+          <div
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-text)' }}
+          >
             <ClipboardCheck className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-bold text-[#08473F] dark:text-[#2DD4BF]">
+              <h2 className="text-base font-bold" style={{ color: 'var(--accent-text)' }}>
                 Skor Kelengkapan Data Anggota
               </h2>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-[#0D1917] dark:text-slate-300">
@@ -70,8 +73,11 @@ export default function CompletenessWidget({
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#0D1917]">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${barColor}`}
-                  style={{ width: `${Math.min(100, Math.max(0, averageScore))}%` }}
+                  className={`h-full rounded-full transition-all duration-500 ${averageScore < 80 ? barColor : ''}`}
+                  style={{
+                    width: `${Math.min(100, Math.max(0, averageScore))}%`,
+                    ...(averageScore >= 80 ? { backgroundColor: 'var(--accent-primary)' } : {}),
+                  }}
                 />
               </div>
               {total === 0 && (

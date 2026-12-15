@@ -715,7 +715,7 @@ export default function MembersPage() {
                   onClick={() => setPage(item)}
                   className={`min-w-[34px] rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                     item === safePage
-                      ? 'bg-[#0D6E62] text-white dark:bg-[#D4A338] dark:text-[#08473F]'
+                      ? 'tab-accent-active'
                       : 'border border-slate-200 hover:bg-slate-100 dark:border-[#1F3834] dark:hover:bg-[#1F3834]'
                   }`}
                 >

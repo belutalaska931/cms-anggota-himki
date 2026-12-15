@@ -63,8 +63,8 @@ const MODE_OPTIONS: {
   },
   {
     id: 'auto',
-    label: 'Otomatis (Jam / Sistem)',
-    desc: 'Otomatis Gelap saat pukul 18.00–05.59 atau mengikuti pengaturan perangkat.',
+    label: 'Otomatis (Ikuti Jam)',
+    desc: 'Otomatis Terang pukul 06.00–17.59 dan Gelap pukul 18.00–05.59.',
     icon: SunMoon,
   },
 ]
@@ -543,7 +543,7 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
               <strong className="text-slate-800 dark:text-slate-200">
                 {isDark ? 'Mode Gelap' : 'Mode Terang'}
               </strong>
-              {themeMode === 'auto' ? ' (diatur otomatis mengikuti jam / sistem perangkat)' : ''}.
+              {themeMode === 'auto' ? ' (mengikuti jam lokal: Terang 06.00–17.59, Gelap 18.00–05.59)' : ''}.
             </p>
           </div>
 

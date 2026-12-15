@@ -25,7 +25,7 @@ export default function KpiCards({ total, active, umkm, ukm, pending, scopeLabel
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {/* 1. Total Anggota Terdaftar */}
       <div className="card relative overflow-hidden p-5">
-        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy via-navy-500 to-gold" />
+        <div className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: 'var(--accent-primary)' }} />
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -34,10 +34,13 @@ export default function KpiCards({ total, active, umkm, ukm, pending, scopeLabel
             {loading ? (
               <SkeletonValue />
             ) : (
-              <p className="mt-2 text-3xl font-bold tracking-tight text-navy dark:text-white">{fmt(total)}</p>
+              <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">{fmt(total)}</p>
             )}
           </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy dark:bg-gold/15 dark:text-gold">
+          <div
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-text)' }}
+          >
             <Building2 className="h-5 w-5" />
           </div>
         </div>
@@ -162,7 +165,10 @@ export default function KpiCards({ total, active, umkm, ukm, pending, scopeLabel
             <AlertTriangle className="h-5 w-5" />
           </div>
         </div>
-        <div className="mt-4 flex items-center justify-between text-xs font-medium text-navy group-hover:underline dark:text-gold">
+        <div
+          className="mt-4 flex items-center justify-between text-xs font-medium group-hover:underline"
+          style={{ color: 'var(--accent-text)' }}
+        >
           <span>Lihat daftar Pending Verifikasi</span>
           <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
         </div>

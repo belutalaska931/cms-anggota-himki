@@ -378,7 +378,7 @@ export default function YouthPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* 1. Total Anggota Youth Terdaftar */}
         <div className="card relative overflow-hidden p-5">
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy via-navy-500 to-gold" />
+          <div className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: 'var(--accent-primary)' }} />
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -387,12 +387,15 @@ export default function YouthPage() {
               {showInitialLoading ? (
                 <SkeletonKpiValue />
               ) : (
-                <p className="mt-2 text-3xl font-bold tracking-tight text-navy dark:text-white">
+                <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
                   {fmt(kpi.total)}
                 </p>
               )}
             </div>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy dark:bg-gold/15 dark:text-gold">
+            <div
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-text)' }}
+            >
               <UsersRound className="h-5 w-5" />
             </div>
           </div>
@@ -519,7 +522,14 @@ export default function YouthPage() {
 
       {/* Grafik Sebaran per DPD (Pusat) ATAU Banner Ringkasan Wilayah (Admin DPD) */}
       {isAdminDpd ? (
-        <div className="card overflow-hidden border-[#0D6E62]/25 bg-gradient-to-r from-[#08473F] via-[#0B5E54] to-[#0D6E62] p-5 text-white dark:border-[#2DD4BF]/25 dark:from-[#0E2B27] dark:via-[#113732] dark:to-[#132421]">
+        <div
+          className="card overflow-hidden p-5 text-white"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, var(--accent-sidebar-from), var(--accent-sidebar-to))',
+            borderColor: 'var(--accent-border)',
+          }}
+        >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-[#F7E9C4]">
@@ -862,7 +872,7 @@ export default function YouthPage() {
                   onClick={() => setPage(item)}
                   className={`min-w-[34px] rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                     item === safePage
-                      ? 'bg-[#0D6E62] text-white dark:bg-[#D4A338] dark:text-[#08473F]'
+                      ? 'tab-accent-active'
                       : 'border border-slate-200 hover:bg-slate-100 dark:border-[#1F3834] dark:hover:bg-[#1F3834]'
                   }`}
                 >

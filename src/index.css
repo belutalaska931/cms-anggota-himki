@@ -3,10 +3,19 @@
 @tailwind utilities;
 
 :root {
+  --surface-bg: #F7F8F6;
+  --surface-card: #FFFFFF;
+  --surface-card-translucent: rgba(255, 255, 255, 0.90);
+  --surface-subtle: #F1F5F9;
+  --surface-hover: #F1F5F9;
+  --surface-border: #E2E8F0;
+
   --accent-primary: #064E3B;
   --accent-hover: #043D2E;
   --accent-on-primary: #FFFFFF;
   --accent-soft: #ECFDF5;
+  --accent-border: rgba(6, 78, 59, 0.28);
+  --accent-text: #064E3B;
   --accent-ring: rgba(6, 78, 59, 0.26);
   --accent-brand: #064E3B;
   --accent-sidebar-from: #085A45;
@@ -16,24 +25,38 @@
 }
 
 .dark {
-  --accent-primary: #D4A338;
-  --accent-hover: #E3BC5A;
-  --accent-on-primary: #08473F;
-  --accent-soft: rgba(45, 212, 191, 0.14);
-  --accent-ring: rgba(45, 212, 191, 0.28);
-  --accent-sidebar-from: #0A2925;
-  --accent-sidebar-to: #071C19;
+  --surface-bg: #0B0F17;
+  --surface-card: #111827;
+  --surface-card-translucent: rgba(17, 24, 39, 0.92);
+  --surface-subtle: #182132;
+  --surface-hover: #1E293B;
+  --surface-border: #1F2937;
+
+  --accent-primary: #34D399;
+  --accent-hover: #6EE7B7;
+  --accent-on-primary: #052E16;
+  --accent-soft: rgba(52, 211, 153, 0.14);
+  --accent-border: rgba(52, 211, 153, 0.34);
+  --accent-text: #34D399;
+  --accent-ring: rgba(52, 211, 153, 0.30);
+  --accent-sidebar-from: #0F1D1A;
+  --accent-sidebar-to: #0B1214;
 }
 
 @layer base {
   body {
-    @apply bg-[#F7F8F6] text-slate-800 antialiased dark:bg-[#0D1917] dark:text-slate-100;
+    @apply text-slate-800 antialiased dark:text-slate-100;
+    background-color: var(--surface-bg);
   }
 }
 
 @layer components {
   .input-base {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-100;
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition dark:text-slate-100;
+  }
+  .dark .input-base {
+    background-color: var(--surface-subtle);
+    border-color: var(--surface-border);
   }
   .input-base:focus {
     border-color: var(--accent-primary);
@@ -52,17 +75,88 @@
   }
   .badge-accent {
     background-color: var(--accent-soft);
-    color: var(--accent-primary);
+    color: var(--accent-text);
+    border: 1px solid var(--accent-border);
   }
   .tab-accent-active {
     background-color: var(--accent-primary);
     color: var(--accent-on-primary);
   }
   .card {
-    @apply rounded-xl border border-slate-200/90 bg-white shadow-sm dark:border-[#1F3834] dark:bg-[#132421];
+    @apply rounded-xl border shadow-sm;
+    background-color: var(--surface-card);
+    border-color: var(--surface-border);
   }
   /* Privacy Mode: samarkan data sensitif */
   .privacy-on .sensitive {
     @apply select-none blur-sm;
   }
+}
+
+/* ============================================================================
+ * Sinkronisasi Permukaan Gelap Netral & Warna Aksen Dinamis di Dark Mode
+ * Menggantikan sisa warna hijau gelap bawaan (#0D1917, #132421, #1F3834, #2DD4BF)
+ * agar semua halaman adaptif terhadap 5 Tema Warna Aksen tanpa residu hijau.
+ * ============================================================================ */
+.dark .dark\:bg-\[\#0D1917\],
+.dark .dark\:bg-\[\#0D1917\]\/60,
+.dark .dark\:bg-\[\#0D1917\]\/70,
+.dark .dark\:bg-\[\#0D1917\]\/80 {
+  background-color: var(--surface-subtle) !important;
+}
+
+.dark .dark\:bg-\[\#132421\] {
+  background-color: var(--surface-card) !important;
+}
+
+.dark .dark\:bg-\[\#132421\]\/90,
+.dark .dark\:bg-\[\#132421\]\/95 {
+  background-color: var(--surface-card-translucent) !important;
+}
+
+.dark .dark\:border-\[\#1F3834\] {
+  border-color: var(--surface-border) !important;
+}
+
+.dark .dark\:divide-\[\#1F3834\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--surface-border) !important;
+}
+
+.dark .dark\:hover\:bg-\[\#1F3834\]:hover,
+.dark .dark\:hover\:bg-\[\#1F3834\]\/40:hover,
+.dark .dark\:hover\:bg-\[\#1F3834\]\/50:hover,
+.dark .dark\:hover\:bg-\[\#1F3834\]\/60:hover,
+.dark .dark\:hover\:bg-\[\#1F3834\]\/70:hover {
+  background-color: var(--surface-hover) !important;
+}
+
+/* Elemen aksen di dalam konten Dark Mode mengikuti Tema Warna Aksen terpilih */
+.dark .dark\:text-\[\#2DD4BF\] {
+  color: var(--accent-text) !important;
+}
+
+.dark .dark\:border-\[\#2DD4BF\],
+.dark .dark\:border-\[\#2DD4BF\]\/30,
+.dark .dark\:border-teal-500\/30 {
+  border-color: var(--accent-border) !important;
+}
+
+.dark .dark\:bg-\[\#0D6E62\]\/20,
+.dark .dark\:bg-\[\#0D6E62\]\/30,
+.dark .dark\:bg-teal-500\/10,
+.dark .dark\:bg-teal-500\/15 {
+  background-color: var(--accent-soft) !important;
+}
+
+.dark .dark\:ring-\[\#2DD4BF\]\/20,
+.dark .dark\:ring-\[\#2DD4BF\]\/30 {
+  --tw-ring-color: var(--accent-border) !important;
+}
+
+.dark .dark\:bg-\[\#D4A338\] {
+  background-color: var(--accent-primary) !important;
+}
+
+.dark .dark\:text-\[\#08473F\] {
+  color: var(--accent-on-primary) !important;
 }

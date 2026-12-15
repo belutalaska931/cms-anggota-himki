@@ -550,7 +550,7 @@ function buildStaffTabs(role?: UserRole): GuideTab[] {
             Klik nama/foto profil Anda di pojok kanan atas untuk membuka menu akun.
           </li>
           <li>
-            Pilih <strong>Tampilan &amp; Tema</strong> (atau tab <strong>Tampilan</strong> di halaman Profil) untuk memilih mode layar <strong>Terang</strong>, <strong>Gelap</strong>, atau <strong>Otomatis (Ikuti Jam / Sistem)</strong>, serta memilih salah satu dari <strong>5 Tema Warna Aksen</strong> favorit Anda.
+            Pilih <strong>Tampilan &amp; Tema</strong> (atau tab <strong>Tampilan</strong> di halaman Profil) untuk memilih mode layar <strong>Terang</strong>, <strong>Gelap</strong>, atau <strong>Otomatis (Ikuti Jam)</strong> (Terang pukul 06.00–17.59 &amp; Gelap pukul 18.00–05.59), serta memilih salah satu dari <strong>5 Tema Warna Aksen</strong> favorit Anda.
           </li>
           <li>
             Pilih tab <strong>Profil Saya</strong> untuk mengganti foto profil atau memperbarui nama lengkap, dan tab <strong>Keamanan &amp; Password</strong> untuk mengganti kata sandi baru (minimal 8 karakter).

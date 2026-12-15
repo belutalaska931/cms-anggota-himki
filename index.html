@@ -12,8 +12,7 @@
       try {
         var t = localStorage.getItem('himki_cms_theme') || localStorage.getItem('himki-theme') || 'auto';
         var h = new Date().getHours();
-        var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var isDark = t === 'dark' || (t === 'auto' && (h >= 18 || h < 6 || sysDark));
+        var isDark = t === 'dark' || (t === 'auto' && (h >= 18 || h < 6));
         if (isDark) document.documentElement.classList.add('dark');
       } catch (e) {}
     </script>
