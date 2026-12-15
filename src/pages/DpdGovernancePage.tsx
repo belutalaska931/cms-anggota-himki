@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Eye,
+  FileText,
   Landmark,
   Loader2,
   Pencil,
@@ -28,6 +29,8 @@ import {
 import type { DpdHealthBreakdown, MusdaLevel, MusdaStatusInfo } from '../utils/dpdGovernance'
 import { useAuth } from '../context/AuthContext'
 import { useDataCache } from '../context/DataCacheContext'
+import { useToast } from '../context/ToastContext'
+import { openAuthenticatedStoragePdf } from '../utils/securePdfManager'
 import type { DpdGovernance } from '../types'
 
 interface EnrichedDpd {
@@ -105,6 +108,21 @@ function HealthBar({ health }: { health: DpdHealthBreakdown }) {
 
 export default function DpdGovernancePage() {
   const { profile } = useAuth()
+  const toast = useToast()
+  const [openingSkDpdId, setOpeningSkDpdId] = useState<string | null>(null)
+
+  const handleOpenDpdSk = async (dpd: DpdGovernance) => {
+    const skPath = dpd.file_sk_url ?? dpd.dokumen_sk_url
+    if (!skPath) return
+    setOpeningSkDpdId(dpd.id)
+    try {
+      await openAuthenticatedStoragePdf('sk-dpd', skPath)
+    } catch (err) {
+      toast.error(`Gagal membuka SK ${dpd.name}: ${err instanceof Error ? err.message : 'Akses ditolak'}`)
+    } finally {
+      setOpeningSkDpdId(null)
+    }
+  }
   const {
     anggotaList,
     dpdList,
@@ -583,25 +601,43 @@ export default function DpdGovernancePage() {
                       </td>
 
                       <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => setSelected(item)}
-                          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                            item.canEdit
-                              ? 'bg-[#0D6E62] text-white hover:bg-[#095249] dark:bg-[#D4A338] dark:text-[#08473F] dark:hover:bg-[#E3BC5A]'
-                              : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-300 dark:hover:bg-[#1F3834]'
-                          }`}
-                        >
-                          {item.canEdit ? (
-                            <>
-                              <Pencil className="h-3.5 w-3.5" /> Kelola
-                            </>
-                          ) : (
-                            <>
-                              <Eye className="h-3.5 w-3.5" /> Lihat
-                            </>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {(item.dpd.file_sk_url || item.dpd.dokumen_sk_url) && (
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenDpdSk(item.dpd)}
+                              disabled={openingSkDpdId === item.dpd.id}
+                              title="Buka Dokumen PDF SK Kepengurusan"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-200 dark:hover:bg-[#1F3834]"
+                            >
+                              {openingSkDpdId === item.dpd.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <FileText className="h-3.5 w-3.5 text-rose-500" />
+                              )}
+                              Lihat SK
+                            </button>
                           )}
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelected(item)}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                              item.canEdit
+                                ? 'tab-accent-active hover:opacity-90'
+                                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-300 dark:hover:bg-[#1F3834]'
+                            }`}
+                          >
+                            {item.canEdit ? (
+                              <>
+                                <Pencil className="h-3.5 w-3.5" /> Kelola
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="h-3.5 w-3.5" /> Lihat
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )
@@ -653,7 +689,7 @@ export default function DpdGovernancePage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs dark:border-[#1F3834]">
+                  <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs dark:border-[#1F3834]">
                     <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                       <CalendarClock className="h-3.5 w-3.5 shrink-0" />
                       <span>
@@ -661,7 +697,30 @@ export default function DpdGovernancePage() {
                         {endDate ? ` (${formatIdDate(endDate)})` : ''}
                       </span>
                     </div>
-                    <span className="font-semibold text-[#0D6E62] dark:text-[#2DD4BF]">Kelola →</span>
+                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                      {(item.dpd.file_sk_url || item.dpd.dokumen_sk_url) && (
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenDpdSk(item.dpd)}
+                          disabled={openingSkDpdId === item.dpd.id}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-200"
+                        >
+                          {openingSkDpdId === item.dpd.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <FileText className="h-3 w-3 text-rose-500" />
+                          )}
+                          Lihat SK
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelected(item)}
+                        className="font-semibold text-[#0D6E62] dark:text-[#2DD4BF]"
+                      >
+                        Kelola →
+                      </button>
+                    </div>
                   </div>
                 </div>
               )

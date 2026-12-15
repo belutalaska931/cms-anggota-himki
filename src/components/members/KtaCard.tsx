@@ -27,7 +27,11 @@ export default function KtaCard({
   issued,
   expires,
 }: Props) {
-  const verifyUrl = `${window.location.origin}/verify/${memberId}`
+  const verifyOrigin =
+    typeof window !== 'undefined' && window.location.hostname === 'localhost'
+      ? window.location.origin
+      : 'https://anggota.himki.id'
+  const verifyUrl = `${verifyOrigin}/verify/${memberId}`
   return (
     <div
       style={{

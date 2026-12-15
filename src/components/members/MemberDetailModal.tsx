@@ -18,6 +18,7 @@ import { supabase } from '../../lib/supabase'
 import { formatCompanyName } from '../../lib/formatCompany'
 import { maskEmail, maskPhone } from '../../lib/mask'
 import { safeHttpUrl } from '../../lib/smartFormat'
+import { openAuthenticatedStoragePdf } from '../../utils/securePdfManager'
 import { useAuth } from '../../context/AuthContext'
 import { useUI } from '../../context/UIContext'
 import { useToast } from '../../context/ToastContext'
@@ -95,55 +96,20 @@ export default function MemberDetailModal({ member, dpdName, onClose, onOpenKta,
     .filter((u): u is string => Boolean(u))
   const riwayatPartisipasi = normalizeRiwayatPartisipasi(member.riwayat_partisipasi)
 
-  const openSignedFromBucket = async (path: string, primaryBucket: 'himki-dokumen' | 'himki-legalitas') => {
-    setOpening(true)
-    const win = window.open('', '_blank')
-    const fallbackBucket = primaryBucket === 'himki-dokumen' ? 'himki-legalitas' : 'himki-dokumen'
-
-    let res = await supabase.storage.from(primaryBucket).createSignedUrl(path, 3600)
-    if (res.error || !res.data) {
-      res = await supabase.storage.from(fallbackBucket).createSignedUrl(path, 3600)
-    }
-
-    setOpening(false)
-    const safeSigned = safeHttpUrl(res.data?.signedUrl)
-    if (res.error || !safeSigned) {
-      win?.close()
-      toast.error(`Gagal membuka dokumen: ${res.error?.message ?? 'URL tidak valid'}`)
-      return
-    }
-    if (win) {
-      win.opener = null
-      win.location.href = safeSigned
-    } else {
-      window.location.href = safeSigned
-    }
-  }
-
   const openDoc = async () => {
     if (!docPath) return
-
-    // Fallback bila data lama menyimpan URL penuh (http/https)
-    const fullUrl = safeHttpUrl(docPath)
-    if (fullUrl) {
-      const dokMarker = '/himki-dokumen/'
-      const legMarker = '/himki-legalitas/'
-      const dokIdx = fullUrl.indexOf(dokMarker)
-      const legIdx = fullUrl.indexOf(legMarker)
-      if (dokIdx >= 0 || legIdx >= 0) {
-        const bucket = dokIdx >= 0 ? 'himki-dokumen' : 'himki-legalitas'
-        const marker = dokIdx >= 0 ? dokMarker : legMarker
-        const rawSubpath = fullUrl.slice((dokIdx >= 0 ? dokIdx : legIdx) + marker.length).split('?')[0]
-        await openSignedFromBucket(decodeURIComponent(rawSubpath), bucket)
-        return
-      }
-      window.open(fullUrl, '_blank', 'noopener,noreferrer')
-      return
+    setOpening(true)
+    try {
+      const primaryBucket = docPath.startsWith('legalitas/') ? 'himki-dokumen' : 'himki-legalitas'
+      const fallbackBucket = primaryBucket === 'himki-dokumen' ? 'himki-legalitas' : 'himki-dokumen'
+      await openAuthenticatedStoragePdf(primaryBucket, docPath, undefined, [fallbackBucket])
+    } catch (err) {
+      toast.error(
+        `Gagal membuka dokumen: ${err instanceof Error ? err.message : 'Akses ditolak atau dokumen tidak ditemukan'}`,
+      )
+    } finally {
+      setOpening(false)
     }
-
-    // Coba bucket privat 'himki-dokumen' lebih dulu jika path diawali legalitas/, fallback ke 'himki-legalitas'
-    const primaryBucket = docPath.startsWith('legalitas/') ? 'himki-dokumen' : 'himki-legalitas'
-    await openSignedFromBucket(docPath, primaryBucket)
   }
 
   const showEmail = (v?: string | null) => (!v ? '-' : privacy ? maskEmail(v) : v)

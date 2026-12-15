@@ -31,6 +31,7 @@ import {
   normalizeAsetShowroom,
   normalizeProgramDaerah,
 } from '../../utils/dpdGovernance'
+import { openAuthenticatedStoragePdf } from '../../utils/securePdfManager'
 import type { DpdAsetShowroom, DpdGovernance, DpdProgramDaerah, ProgramDaerahStatus } from '../../types'
 
 const OWNERSHIP_PRESETS = [
@@ -82,17 +83,13 @@ export default function OwnDpdCockpit({
   const [savingProg, setSavingProg] = useState(false)
   const [openingSk, setOpeningSk] = useState(false)
 
+  const skFilePath = dpd.file_sk_url ?? dpd.dokumen_sk_url ?? null
+
   const handleOpenSkPdf = async () => {
-    if (!dpd.dokumen_sk_url) return
+    if (!skFilePath) return
     setOpeningSk(true)
     try {
-      const { data, error } = await supabase.storage
-        .from('sk-dpd')
-        .createSignedUrl(dpd.dokumen_sk_url, 3600)
-      if (error || !data?.signedUrl) {
-        throw new Error(error?.message ?? 'Tautan PDF SK tidak tersedia.')
-      }
-      window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+      await openAuthenticatedStoragePdf('sk-dpd', skFilePath)
     } catch (err) {
       toast.error(`Gagal membuka PDF SK: ${err instanceof Error ? err.message : 'Terjadi kesalahan'}`)
     } finally {
@@ -293,7 +290,7 @@ export default function OwnDpdCockpit({
                     <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
                       No. SK DPP: {dpd.nomor_sk || 'Belum diinput'}
                     </p>
-                    {dpd.dokumen_sk_url && (
+                    {skFilePath && (
                       <button
                         type="button"
                         onClick={() => void handleOpenSkPdf()}
@@ -305,7 +302,7 @@ export default function OwnDpdCockpit({
                         ) : (
                           <FileText className="h-3 w-3 text-rose-500" />
                         )}
-                        <span>PDF SK</span>
+                        <span>Lihat SK</span>
                         <ExternalLink className="h-2.5 w-2.5 opacity-70" />
                       </button>
                     )}

@@ -1,5 +1,10 @@
 import { normalizeInstagramHandle, normalizeYouthKategori } from '../types/youth'
 import type { YouthMember } from '../types/youth'
+import {
+  applyPdfProtectionAndFingerprint,
+  createProtectedJsPdf,
+  deliverGeneratedPdfBlob,
+} from '../utils/securePdfManager'
 
 export interface ExportYouthPdfOptions {
   rows: YouthMember[]
@@ -21,7 +26,7 @@ const PAGE_H = 297
 const MARGIN_X = 12
 const TABLE_W = PAGE_W - MARGIN_X * 2 // 186mm
 const TOP_MARGIN_CONT = 14
-const FOOTER_RESERVE = 18
+const FOOTER_RESERVE = 21
 const CONTENT_BOTTOM_Y = PAGE_H - FOOTER_RESERVE
 
 const COLUMNS: readonly ColumnDef[] = [
@@ -172,7 +177,14 @@ export async function exportYouthToPdf({
   dpdName,
   scopeDpdName,
 }: ExportYouthPdfOptions): Promise<string> {
-  const [{ jsPDF }, loadedLogo] = await Promise.all([import('jspdf'), loadLogoCanvasDataUrl()])
+  const [doc, loadedLogo] = await Promise.all([
+    createProtectedJsPdf({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+    }),
+    loadLogoCanvasDataUrl(),
+  ])
 
   // Multi-level alphabetical sort:
   // 1) Nama DPD Wilayah (A -> Z), baris tanpa DPD diletakkan di akhir
@@ -189,13 +201,6 @@ export async function exportYouthToPdf({
     })
   })
 
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-    compress: true,
-  })
-
   const now = new Date()
   const exportTimestamp = formatWibDateTime(now)
 
@@ -203,6 +208,16 @@ export async function exportYouthToPdf({
   const scopeText = scopeDpdName
     ? `Cakupan: ${sanitizePdfText(scopeDpdName)}`
     : 'Cakupan: Seluruh Wilayah Nasional'
+
+  // Proteksi metadata & sidik jari SHA-256 (HMK-DOC-XXXXXXXXXXXX)
+  const dataSignature = sortedRows
+    .map((r) => `${r.id}:${r.nama_lengkap}:${r.dpd_id ?? ''}:${r.kategori_peran ?? ''}`)
+    .join('|')
+  const { fingerprint } = await applyPdfProtectionAndFingerprint(doc, {
+    title: 'Direktori Anggota Youth HIMKI',
+    scope: scopeText,
+    dataSignature: `${sortedRows.length}|${dataSignature}`,
+  })
 
   // =========================================================================
   // 1. HEADER RESMI HALAMAN PERTAMA
@@ -422,13 +437,14 @@ export async function exportYouthToPdf({
   }
 
   // =========================================================================
-  // 4. FOOTER OTOMATIS DI SETIAP HALAMAN (Halaman X dari Y)
+  // 4. FOOTER OTOMATIS DI SETIAP HALAMAN (ID Dokumen SHA-256 + WIB + Halaman X dari Y)
   // =========================================================================
   const totalPages = doc.getNumberOfPages()
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p)
-    const footerLineY = PAGE_H - 12.5
-    const footerTextY = PAGE_H - 8.2
+    const footerLineY = PAGE_H - 15.8
+    const footerRow1Y = PAGE_H - 11.4
+    const footerRow2Y = PAGE_H - 7.5
 
     // Garis pemisah footer
     doc.setDrawColor(...COLOR_BORDER)
@@ -439,28 +455,40 @@ export async function exportYouthToPdf({
     doc.line(MARGIN_X, footerLineY, MARGIN_X + 24, footerLineY)
 
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.2)
+    doc.setFontSize(7.0)
     doc.setTextColor(...COLOR_TEXT_MUTED)
     doc.text(
       'Data diekspor secara resmi dari Portal Keanggotaan HIMKI (anggota.himki.id)',
       MARGIN_X,
-      footerTextY,
+      footerRow1Y,
     )
 
     doc.setFont('helvetica', 'bold')
     doc.text(
       `${exportTimestamp}  •  Halaman ${p} dari ${totalPages}`,
       MARGIN_X + TABLE_W,
-      footerTextY,
+      footerRow1Y,
       { align: 'right' },
     )
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(6.7)
+    doc.setTextColor(...COLOR_TEAL_ACCENT)
+    doc.text(`ID Dokumen: ${fingerprint}`, MARGIN_X, footerRow2Y)
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(6.6)
+    doc.setTextColor(...COLOR_TEXT_MUTED)
+    doc.text('Dokumen Resmi Terproteksi DPP HIMKI', MARGIN_X + TABLE_W, footerRow2Y, {
+      align: 'right',
+    })
   }
 
   // =========================================================================
-  // 5. UNDUH FILE PDF DENGAN NAMA DINAMIS
+  // 5. UNDUH FILE PDF MELALUI OBJECT BLOB URL DENGAN NAMA DINAMIS
   // =========================================================================
   const dpdSegment = scopeDpdName ? sanitizeFilenameSegment(scopeDpdName) : 'Nasional'
   const filename = `Direktori_Youth_HIMKI_${dpdSegment}_${formatFileDateStamp(now)}.pdf`
-  doc.save(filename)
+  deliverGeneratedPdfBlob(doc, { downloadFileName: filename })
   return filename
 }

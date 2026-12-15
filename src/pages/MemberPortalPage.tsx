@@ -30,6 +30,7 @@ import { supabase } from '../lib/supabase'
 import { formatCompanyName } from '../lib/formatCompany'
 import { formatIdDate, resolveKtaDates } from '../lib/kta'
 import { calculateMemberCompleteness } from '../utils/completeness'
+import { generateProtectedKtaPdf } from '../utils/securePdfManager'
 import { useAuth } from '../context/AuthContext'
 import { useDataCache } from '../context/DataCacheContext'
 import { useToast } from '../context/ToastContext'
@@ -148,21 +149,17 @@ export default function MemberPortalPage() {
     setDownloadingKta(true)
     try {
       await preloadImage('/kta-bg.jpg')
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
-      const canvas = await html2canvas(ktaCaptureRef.current, {
-        scale: 2,
+      const { fingerprint } = await generateProtectedKtaPdf({
+        element: ktaCaptureRef.current,
         width: KTA_WIDTH,
         height: KTA_HEIGHT,
-        backgroundColor: '#F9F6F0',
-        useCORS: true,
-        logging: false,
+        memberId: member.id,
+        nomorAnggota: member.nomor_anggota,
+        namaPerusahaan: formatCompanyName(member.nama_perusahaan, member.badan_usaha),
+        dpdName,
+        mode: 'download',
       })
-      const img = canvas.toDataURL('image/png')
-      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' })
-      pdf.addImage(img, 'PNG', 0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight())
-      const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim()
-      pdf.save(`KTA-${safe(member.nomor_anggota)}-${safe(member.nama_perusahaan)}.pdf`)
-      toast.success('KTA Digital berhasil diunduh sebagai PDF.')
+      toast.success(`KTA Digital terproteksi berhasil diunduh (${fingerprint}).`)
     } catch (err) {
       toast.error(`Gagal mengunduh KTA: ${err instanceof Error ? err.message : 'Terjadi kesalahan'}`)
     } finally {

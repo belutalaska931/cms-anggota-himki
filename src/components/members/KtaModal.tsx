@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, Loader2 } from 'lucide-react'
+import { Download, ExternalLink, Loader2 } from 'lucide-react'
 import Modal from '../Modal'
 import KtaCard, { KTA_HEIGHT, KTA_WIDTH } from './KtaCard'
 import { useToast } from '../../context/ToastContext'
 import { formatCompanyName } from '../../lib/formatCompany'
 import { resolveKtaDates } from '../../lib/kta'
+import { generateProtectedKtaPdf } from '../../utils/securePdfManager'
 import type { Anggota } from '../../types/anggota'
 
 interface Props {
@@ -27,7 +28,7 @@ export default function KtaModal({ member, dpdName, onClose }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const captureRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.6)
-  const [busy, setBusy] = useState(false)
+  const [busyMode, setBusyMode] = useState<'download' | 'preview' | null>(null)
 
   const { issued, expires, usedFallback } = useMemo(
     () => resolveKtaDates(member.tanggal_terbit_kta, member.berlaku_sampai, member.created_at),
@@ -56,37 +57,34 @@ export default function KtaModal({ member, dpdName, onClose }: Props) {
     expires,
   }
 
-  const download = async () => {
+  const exportKta = async (mode: 'download' | 'preview') => {
     if (!captureRef.current) return
-    setBusy(true)
+    setBusyMode(mode)
     try {
       await preloadImage('/kta-bg.jpg')
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-        import('html2canvas'),
-        import('jspdf'),
-      ])
-      const canvas = await html2canvas(captureRef.current, {
-        scale: 2, // 1000x707 -> 2000x1414px tajam untuk cetak A5 Landscape
+      const { fingerprint } = await generateProtectedKtaPdf({
+        element: captureRef.current,
         width: KTA_WIDTH,
         height: KTA_HEIGHT,
-        backgroundColor: '#F9F6F0',
-        useCORS: true,
-        logging: false,
+        memberId: member.id,
+        nomorAnggota: member.nomor_anggota,
+        namaPerusahaan: displayName,
+        dpdName,
+        mode,
       })
-      const img = canvas.toDataURL('image/png')
-      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' })
-      const pageW = pdf.internal.pageSize.getWidth()
-      const pageH = pdf.internal.pageSize.getHeight()
-      pdf.addImage(img, 'PNG', 0, 0, pageW, pageH)
-      const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim()
-      pdf.save(`KTA-${safe(member.nomor_anggota)}-${safe(member.nama_perusahaan)}.pdf`)
-      toast.success('KTA berhasil diunduh sebagai PDF.')
+      toast.success(
+        mode === 'download'
+          ? `KTA Digital terproteksi berhasil diunduh (${fingerprint}).`
+          : `Pratinjau PDF KTA terproteksi dibuka (${fingerprint}).`,
+      )
     } catch (e) {
       toast.error(`Gagal membuat PDF: ${e instanceof Error ? e.message : 'Terjadi kesalahan'}`)
     } finally {
-      setBusy(false)
+      setBusyMode(null)
     }
   }
+
+  const busy = busyMode !== null
 
   return (
     <Modal
@@ -98,8 +96,17 @@ export default function KtaModal({ member, dpdName, onClose }: Props) {
           <button onClick={onClose} className="rounded-lg px-4 py-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
             Tutup
           </button>
-          <button onClick={() => void download()} disabled={busy} className="btn-primary">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+          <button
+            type="button"
+            onClick={() => void exportKta('preview')}
+            disabled={busy}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834]"
+          >
+            {busyMode === 'preview' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
+            Pratinjau PDF
+          </button>
+          <button onClick={() => void exportKta('download')} disabled={busy} className="btn-primary">
+            {busyMode === 'download' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
             Download PDF KTA
           </button>
         </>

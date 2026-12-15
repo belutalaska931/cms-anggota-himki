@@ -41,6 +41,7 @@ export interface DpdGovernance extends Dpd {
   nomor_sk?: string | null
   tanggal_sk?: string | null
   masa_bakti_selesai?: string | null
+  file_sk_url?: string | null
   dokumen_sk_url?: string | null
   aset_showroom?: DpdAsetShowroom[] | null
   program_daerah?: DpdProgramDaerah[] | null

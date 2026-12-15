@@ -35,6 +35,7 @@ import {
   PDF_MAX_INPUT_BYTES,
 } from '../../utils/pdfCompressor'
 import type { CompressPdfResult } from '../../utils/pdfCompressor'
+import { openAuthenticatedStoragePdf } from '../../utils/securePdfManager'
 import type { DpdAsetShowroom, DpdGovernance, DpdProgramDaerah, ProgramDaerahStatus } from '../../types'
 
 type ModalTab = 'profil' | 'aset' | 'program'
@@ -111,8 +112,9 @@ export default function DpdDetailModal({
   const [tanggalSk, setTanggalSk] = useState(dpd.tanggal_sk?.slice(0, 10) ?? '')
   const [masaBaktiSelesai, setMasaBaktiSelesai] = useState(dpd.masa_bakti_selesai?.slice(0, 10) ?? '')
 
-  // Lampiran PDF SK DPP (bucket privat 'sk-dpd' dengan kompresi otomatis client-side)
-  const [existingSkPath, setExistingSkPath] = useState<string | null>(dpd.dokumen_sk_url ?? null)
+  // Lampiran PDF SK DPP (bucket privat 'sk-dpd' dengan kompresi otomatis client-side & Authenticated Blob Delivery)
+  const initialSkPath = dpd.file_sk_url ?? dpd.dokumen_sk_url ?? null
+  const [existingSkPath, setExistingSkPath] = useState<string | null>(initialSkPath)
   const [removeExistingSk, setRemoveExistingSk] = useState(false)
   const [skCompressed, setSkCompressed] = useState<CompressPdfResult | null>(null)
   const [compressingPdf, setCompressingPdf] = useState(false)
@@ -256,13 +258,7 @@ export default function DpdDetailModal({
     if (!existingSkPath) return
     setOpeningSk(true)
     try {
-      const { data, error } = await supabase.storage
-        .from('sk-dpd')
-        .createSignedUrl(existingSkPath, 3600)
-      if (error || !data?.signedUrl) {
-        throw new Error(error?.message ?? 'Tautan dokumen SK tidak tersedia.')
-      }
-      window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+      await openAuthenticatedStoragePdf('sk-dpd', existingSkPath)
     } catch (err) {
       toast.error(`Gagal membuka dokumen SK: ${err instanceof Error ? err.message : 'Terjadi kesalahan'}`)
     } finally {
@@ -326,11 +322,30 @@ export default function DpdDetailModal({
         program_daerah: programList,
       }
 
-      const payloadWithSk = { ...basePayload, dokumen_sk_url: nextSkPath }
-      let { error } = await supabase.from('dpd').update(payloadWithSk).eq('id', dpd.id)
+      // Simpan hanya path relatif ke database (mendukung kolom file_sk_url maupun dokumen_sk_url)
+      const preferFileSkCol = dpd.file_sk_url !== undefined
+      const primaryCol = preferFileSkCol ? 'file_sk_url' : 'dokumen_sk_url'
+      const altCol = preferFileSkCol ? 'dokumen_sk_url' : 'file_sk_url'
 
-      // Fallback aman bila kolom dokumen_sk_url belum ditambahkan dan user tidak mengubah lampiran SK
-      if (error && !skChanged && (error.code === '42703' || error.message.toLowerCase().includes('dokumen_sk_url'))) {
+      let savedPayload: Record<string, unknown> = { ...basePayload, [primaryCol]: nextSkPath }
+      let { error } = await supabase.from('dpd').update(savedPayload).eq('id', dpd.id)
+
+      // Jika kolom utama tidak ada, coba kolom alternatif (file_sk_url <-> dokumen_sk_url)
+      if (error && (error.code === '42703' || error.message.toLowerCase().includes(primaryCol))) {
+        savedPayload = { ...basePayload, [altCol]: nextSkPath }
+        const altTry = await supabase.from('dpd').update(savedPayload).eq('id', dpd.id)
+        error = altTry.error
+      }
+
+      // Fallback aman bila kolom SK belum ditambahkan dan user tidak mengubah lampiran SK
+      if (
+        error &&
+        !skChanged &&
+        (error.code === '42703' ||
+          error.message.toLowerCase().includes('dokumen_sk_url') ||
+          error.message.toLowerCase().includes('file_sk_url'))
+      ) {
+        savedPayload = basePayload
         const retry = await supabase.from('dpd').update(basePayload).eq('id', dpd.id)
         error = retry.error
       }
@@ -339,9 +354,12 @@ export default function DpdDetailModal({
         if (newlyUploadedPath) {
           await supabase.storage.from('sk-dpd').remove([newlyUploadedPath])
         }
-        if (error.message.toLowerCase().includes('dokumen_sk_url')) {
+        if (
+          error.message.toLowerCase().includes('dokumen_sk_url') ||
+          error.message.toLowerCase().includes('file_sk_url')
+        ) {
           throw new Error(
-            'Kolom dokumen_sk_url belum tersedia di database. Jalankan migrasi supabase/migrations/2026_sk_dpd_storage.sql di Supabase SQL Editor.',
+            'Kolom lampiran SK belum tersedia di database. Jalankan migrasi supabase/migrations/2026_sk_dpd_storage.sql di Supabase SQL Editor.',
           )
         }
         if (error.message.toLowerCase().includes('column') || error.code === '42703') {
@@ -353,7 +371,7 @@ export default function DpdDetailModal({
       }
 
       // Hapus file SK lama di bucket 'sk-dpd' bila diganti atau dihapus (best effort)
-      if (existingSkPath && existingSkPath !== nextSkPath) {
+      if (existingSkPath && existingSkPath !== nextSkPath && !/^https?:\/\//i.test(existingSkPath)) {
         await supabase.storage.from('sk-dpd').remove([existingSkPath])
       }
 
@@ -361,7 +379,7 @@ export default function DpdDetailModal({
       setSkCompressed(null)
       setRemoveExistingSk(false)
       toast.success(`Data tata kelola ${dpd.name} berhasil disimpan.`)
-      onSaved({ ...dpd, ...payloadWithSk })
+      onSaved({ ...dpd, ...basePayload, file_sk_url: nextSkPath, dokumen_sk_url: nextSkPath })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal menyimpan data DPD.')
       setBusy(false)
