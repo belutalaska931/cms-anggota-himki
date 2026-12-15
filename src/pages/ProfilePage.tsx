@@ -78,6 +78,7 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const isSuperadmin = isSuperadminRole(profile?.role)
+  const isMember = profile?.role === 'member'
 
   const resolveInitialTab = (): ProfileTab => {
     const q = searchParams.get('tab')
@@ -275,8 +276,9 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
   const roleText = profile ? ROLE_LABELS[profile.role] : '-'
   const displayedAvatar = avatarPreview || (!avatarImgFailed ? profile?.avatar_url : null)
 
-  const headerTitle =
-    tab === 'profil'
+  const headerTitle = isMember
+    ? 'Pengaturan Akun'
+    : tab === 'profil'
       ? 'Profil Saya'
       : tab === 'tampilan'
         ? 'Pengaturan Tampilan'
@@ -284,8 +286,9 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
           ? 'Backup & Restore Data'
           : 'Keamanan & Password'
 
-  const headerSubtitle =
-    tab === 'tampilan'
+  const headerSubtitle = isMember
+    ? 'Kelola ringkasan akun, mode Terang/Gelap, pilihan 5 tema warna aksen, serta keamanan kata sandi Anda dalam satu halaman.'
+    : tab === 'tampilan'
       ? 'Sesuaikan mode Terang/Gelap serta tema warna aksen portal sesuai kenyamanan kerja Anda.'
       : tab === 'backup'
         ? 'Cadangkan dan pulihkan seluruh database utama CMS Anggota HIMKI secara aman.'
@@ -295,65 +298,67 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
     <div className="max-w-4xl space-y-6">
       <PageHeader title={headerTitle} subtitle={headerSubtitle} />
 
-      {/* Tab Switcher */}
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-[#1F3834] dark:bg-[#132421]">
-        <button
-          type="button"
-          onClick={() => selectTab('profil')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            tab === 'profil'
-              ? 'tab-accent-active shadow-sm'
-              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
-          }`}
-        >
-          <User className="h-4 w-4" />
-          Profil Saya
-        </button>
-
-        <button
-          type="button"
-          onClick={() => selectTab('tampilan')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            tab === 'tampilan'
-              ? 'tab-accent-active shadow-sm'
-              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
-          }`}
-        >
-          <Palette className="h-4 w-4" />
-          Tampilan
-        </button>
-
-        <button
-          type="button"
-          onClick={() => selectTab('keamanan')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            tab === 'keamanan'
-              ? 'tab-accent-active shadow-sm'
-              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
-          }`}
-        >
-          <KeyRound className="h-4 w-4" />
-          Keamanan &amp; Password
-        </button>
-
-        {isSuperadmin && (
+      {/* Tab Switcher (khusus Pengurus; Anggota melihat halaman terpadu) */}
+      {!isMember && (
+        <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-[#1F3834] dark:bg-[#132421]">
           <button
             type="button"
-            onClick={() => selectTab('backup')}
+            onClick={() => selectTab('profil')}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-              tab === 'backup'
+              tab === 'profil'
                 ? 'tab-accent-active shadow-sm'
                 : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
             }`}
           >
-            <DatabaseBackup className="h-4 w-4" />
-            Backup &amp; Restore
+            <User className="h-4 w-4" />
+            Profil Saya
           </button>
-        )}
-      </div>
 
-      {/* TAB 1: PROFIL SAYA */}
-      {tab === 'profil' && (
+          <button
+            type="button"
+            onClick={() => selectTab('tampilan')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              tab === 'tampilan'
+                ? 'tab-accent-active shadow-sm'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
+            }`}
+          >
+            <Palette className="h-4 w-4" />
+            Tampilan
+          </button>
+
+          <button
+            type="button"
+            onClick={() => selectTab('keamanan')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              tab === 'keamanan'
+                ? 'tab-accent-active shadow-sm'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
+            }`}
+          >
+            <KeyRound className="h-4 w-4" />
+            Keamanan &amp; Password
+          </button>
+
+          {isSuperadmin && (
+            <button
+              type="button"
+              onClick={() => selectTab('backup')}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                tab === 'backup'
+                  ? 'tab-accent-active shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
+              }`}
+            >
+              <DatabaseBackup className="h-4 w-4" />
+              Backup &amp; Restore
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* TAB 1: PROFIL SAYA / RINGKASAN AKUN */}
+      {(tab === 'profil' || isMember) && (
         <div className="space-y-6">
           {/* Kartu Foto Profil */}
           <div className="card p-6">
@@ -481,7 +486,7 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
       )}
 
       {/* TAB 2: TAMPILAN (DARK MODE & TEMA WARNA AKSEN) */}
-      {tab === 'tampilan' && (
+      {(tab === 'tampilan' || isMember) && (
         <div className="space-y-6">
           {/* Mode Tampilan: Terang / Gelap / Otomatis */}
           <div className="card space-y-4 p-6">
@@ -638,7 +643,7 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
       )}
 
       {/* TAB 3: KEAMANAN & PASSWORD */}
-      {tab === 'keamanan' && (
+      {(tab === 'keamanan' || isMember) && (
         <form onSubmit={(e) => void handleSavePassword(e)} className="card space-y-4 p-6">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-white">Ubah Password</h2>

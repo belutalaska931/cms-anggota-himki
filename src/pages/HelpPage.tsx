@@ -109,10 +109,7 @@ function buildMemberTabs(): GuideTab[] {
           a: (
             <Bullets>
               <li>
-                Klik nama/foto profil Anda di <strong>pojok kanan atas</strong>, lalu pilih <strong>Tampilan &amp; Tema</strong> untuk mengatur Mode Terang, Mode Gelap, atau Otomatis (mengikuti jam lokal) serta memilih salah satu dari <strong>5 Tema Warna Aksen</strong>.
-              </li>
-              <li>
-                Untuk mengganti kata sandi secara mandiri, klik <strong>Pengaturan &amp; Password</strong> pada menu pojok kanan atas, masukkan password baru (minimal 8 karakter), lalu klik <strong>Simpan Password Baru</strong>.
+                Klik nama/foto profil Anda di <strong>pojok kanan atas</strong>, lalu pilih <strong>Pengaturan Akun</strong> untuk mengatur ringkasan akun, Mode Terang/Gelap/Otomatis, pilihan <strong>5 Tema Warna Aksen</strong>, serta mengganti kata sandi secara mandiri dalam satu halaman terpadu.
               </li>
               <li>
                 Jika lupa kata sandi saat login atau perusahaan berganti email PIC resmi, silakan hubungi Sekretariat DPD/DPP HIMKI.

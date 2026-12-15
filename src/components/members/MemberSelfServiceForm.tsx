@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent, KeyboardEvent, ReactNode } from 'react'
 import {
   AlertTriangle,
@@ -168,7 +168,7 @@ interface Props {
   onSaved: (updated: Anggota) => void
 }
 
-export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved }: Props) {
+export default function MemberSelfServiceForm({ member, dpdName, onSaved }: Props) {
   const toast = useToast()
   const [activeTab, setActiveTab] = useState<TabKey>('profil')
 
@@ -277,20 +277,69 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
   const [compressingLogo, setCompressingLogo] = useState(false)
 
   // Tab 6: Program & Iuran (Iuran read-only dari pusat, partisipasi program dapat dilihat & ditambah anggota)
-  const initialOfficialProgramIds = new Set(
-    normalizeRiwayatPartisipasi(member.riwayat_partisipasi).map((i) => i.id),
-  )
   const [riwayatPartisipasi, setRiwayatPartisipasi] = useState<RiwayatPartisipasiItem[]>(() =>
     normalizeRiwayatPartisipasi(member.riwayat_partisipasi),
   )
   const [progKategori, setProgKategori] = useState<string>(PROGRAM_PARTISIPASI_OPTIONS[0])
   const [progTahun, setProgTahun] = useState<string>(String(new Date().getFullYear()))
   const [progKeterangan, setProgKeterangan] = useState<string>('')
+  const [savingLog, setSavingLog] = useState(false)
 
   const [errors, setErrors] = useState<Errors>({})
   const [busy, setBusy] = useState(false)
 
-  const addPartisipasiProgram = () => {
+  useEffect(() => {
+    setRiwayatPartisipasi(normalizeRiwayatPartisipasi(member.riwayat_partisipasi))
+  }, [member.riwayat_partisipasi])
+
+  const persistPartisipasiToDb = async (
+    nextList: RiwayatPartisipasiItem[],
+    successMsg: string,
+    auditAction: string,
+  ): Promise<boolean> => {
+    setSavingLog(true)
+    try {
+      const { data, error } = await supabase
+        .from('anggota')
+        .update({ riwayat_partisipasi: nextList })
+        .eq('id', member.id)
+        .select('*')
+        .single()
+
+      if (error || !data) {
+        throw new Error(sanitizeUserError(error, 'Gagal menyimpan log partisipasi ke database.'))
+      }
+
+      const verifiedRow: Anggota = {
+        ...(data as unknown as Anggota),
+        dpd: member.dpd,
+      }
+      setRiwayatPartisipasi(normalizeRiwayatPartisipasi(verifiedRow.riwayat_partisipasi))
+      onSaved(verifiedRow)
+
+      void logAuditActivity({
+        module: 'Portal Mandiri Anggota',
+        action: auditAction,
+        targetId: member.id,
+        targetLabel: `${formatCompanyName(verifiedRow.nama_perusahaan, verifiedRow.badan_usaha)} (${verifiedRow.nomor_anggota})`,
+        details: {
+          nomor_anggota: verifiedRow.nomor_anggota,
+          jumlah_log_partisipasi: normalizeRiwayatPartisipasi(verifiedRow.riwayat_partisipasi).length,
+          sumber: 'Portal Mandiri Anggota',
+        },
+      })
+      toast.success(successMsg)
+      return true
+    } catch (err) {
+      toast.error(sanitizeUserError(err, 'Gagal menyimpan log partisipasi ke database.'))
+      return false
+    } finally {
+      setSavingLog(false)
+    }
+  }
+
+  const addPartisipasiProgram = async () => {
+    if (savingLog || busy) return
     const kat = progKategori.trim()
     if (!kat) return
     const yr = Number(progTahun.trim()) || new Date().getFullYear()
@@ -300,10 +349,27 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
       tahun: yr >= 1990 && yr <= 2100 ? yr : new Date().getFullYear(),
       keterangan: progKeterangan.trim(),
     }
-    setRiwayatPartisipasi((prev) =>
-      [nextItem, ...prev].sort((a, b) => b.tahun - a.tahun || a.kategori.localeCompare(b.kategori)),
+    const nextList = [nextItem, ...riwayatPartisipasi].sort(
+      (a, b) => b.tahun - a.tahun || a.kategori.localeCompare(b.kategori),
     )
-    setProgKeterangan('')
+    const ok = await persistPartisipasiToDb(
+      nextList,
+      `Log partisipasi "${nextItem.kategori} ${nextItem.tahun}" berhasil disimpan ke database.`,
+      'Tambah Log Partisipasi Program',
+    )
+    if (ok) {
+      setProgKeterangan('')
+    }
+  }
+
+  const removePartisipasiProgram = async (item: RiwayatPartisipasiItem) => {
+    if (savingLog || busy) return
+    const nextList = riwayatPartisipasi.filter((p) => p.id !== item.id)
+    await persistPartisipasiToDb(
+      nextList,
+      `Log partisipasi "${item.kategori} ${item.tahun}" berhasil dihapus.`,
+      'Hapus Log Partisipasi Program',
+    )
   }
 
   const set = <K extends keyof EditableCoreForm>(k: K, v: EditableCoreForm[K]) => setF((p) => ({ ...p, [k]: v }))
@@ -592,48 +658,56 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
         riwayat_partisipasi: riwayatPartisipasi,
       }
 
-      let { error } = await supabase
+      let { data: updatedData, error } = await supabase
         .from('anggota')
         .update(selfServicePayload)
         .eq('id', member.id)
-        .eq('user_id', userId)
+        .select('*')
+        .single()
 
-      // Fallback aman bila kebijakan RLS/kolom tidak mengizinkan update riwayat_partisipasi oleh member
-      let savedPayload: Partial<Anggota> = selfServicePayload
-      if (error) {
+      // Fallback aman hanya bila kolom riwayat_partisipasi belum tersedia di skema DB
+      if (error && (error.code === '42703' || error.message?.toLowerCase().includes('riwayat_partisipasi'))) {
         const retry = await supabase
           .from('anggota')
           .update(baseSelfServicePayload)
           .eq('id', member.id)
-          .eq('user_id', userId)
-        if (!retry.error) {
-          error = null
-          savedPayload = baseSelfServicePayload
-        }
+          .select('*')
+          .single()
+        updatedData = retry.data
+        error = retry.error
       }
 
-      if (error) throw new Error(sanitizeUserError(error, 'Gagal menyimpan perubahan profil.'))
+      if (error || !updatedData) {
+        throw new Error(sanitizeUserError(error, 'Gagal menyimpan perubahan profil ke database.'))
+      }
+
+      const verifiedRow: Anggota = {
+        ...(updatedData as unknown as Anggota),
+        dpd: member.dpd,
+      }
 
       setLogoInfo(null)
       setLegalFile(null)
-      setExistingPhotos(finalPhotoUrls)
+      setExistingPhotos(verifiedRow.foto_produk_urls ?? finalPhotoUrls)
+      setRiwayatPartisipasi(normalizeRiwayatPartisipasi(verifiedRow.riwayat_partisipasi))
       for (const p of newPhotos) URL.revokeObjectURL(p.previewUrl)
       setNewPhotos([])
 
-      toast.success('Profil perusahaan berhasil diperbarui.')
+      toast.success('Profil perusahaan berhasil diperbarui dan tersinkron dengan database.')
       void logAuditActivity({
         module: 'Portal Mandiri Anggota',
         action: 'Perbarui Profil Perusahaan',
-        targetId: member.id,
-        targetLabel: `${formatCompanyName(baseSelfServicePayload.nama_perusahaan, baseSelfServicePayload.badan_usaha)} (${member.nomor_anggota})`,
+        targetId: verifiedRow.id,
+        targetLabel: `${formatCompanyName(verifiedRow.nama_perusahaan, verifiedRow.badan_usaha)} (${verifiedRow.nomor_anggota})`,
         details: {
-          nomor_anggota: member.nomor_anggota,
-          skala_usaha: baseSelfServicePayload.skala_usaha,
-          is_ekspor: baseSelfServicePayload.is_ekspor,
+          nomor_anggota: verifiedRow.nomor_anggota,
+          skala_usaha: verifiedRow.skala_usaha,
+          is_ekspor: verifiedRow.is_ekspor,
+          jumlah_log_partisipasi: normalizeRiwayatPartisipasi(verifiedRow.riwayat_partisipasi).length,
           sumber: 'Portal Mandiri Anggota',
         },
       })
-      onSaved({ ...member, ...savedPayload })
+      onSaved(verifiedRow)
     } catch (err) {
       for (const u of uploaded) await supabase.storage.from(u.bucket).remove([u.path])
       toast.error(sanitizeUserError(err, 'Gagal menyimpan perubahan profil.'))
@@ -1699,16 +1773,18 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
                     placeholder="misal: Exhibitor Hall 9, Peserta HIMKI Academy, Delegasi Misi Dagang"
                     value={progKeterangan}
                     onChange={(e) => setProgKeterangan(e.target.value)}
-                    onKeyDown={handleKeyDownAdd(addPartisipasiProgram)}
+                    onKeyDown={handleKeyDownAdd(() => void addPartisipasiProgram())}
                   />
                 </div>
                 <div className="flex items-end sm:col-span-3">
                   <button
                     type="button"
-                    onClick={addPartisipasiProgram}
+                    disabled={savingLog || busy}
+                    onClick={() => void addPartisipasiProgram()}
                     className="btn-primary w-full py-2 text-xs"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Tambah Log
+                    {savingLog ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                    {savingLog ? 'Menyimpan…' : 'Tambah Log'}
                   </button>
                 </div>
               </div>
@@ -1720,7 +1796,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
               ) : (
                 <div className="space-y-2 pt-1">
                   {riwayatPartisipasi.map((item) => {
-                    const isOfficialLocked = initialOfficialProgramIds.has(item.id)
+                    const isOfficialLocked = !item.id.startsWith('member-')
                     return (
                       <div
                         key={item.id}
@@ -1738,7 +1814,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
                           )}
                           {isOfficialLocked && (
                             <span
-                              title="Catatan resmi yang sudah tersimpan dari Sekretariat / sebelumnya"
+                              title="Catatan resmi yang sudah tersimpan dari Sekretariat"
                               className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400"
                             >
                               <Lock className="h-2.5 w-2.5" /> Tercatat
@@ -1748,11 +1824,10 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
                         {!isOfficialLocked && (
                           <button
                             type="button"
-                            onClick={() =>
-                              setRiwayatPartisipasi((prev) => prev.filter((p) => p.id !== item.id))
-                            }
+                            disabled={savingLog || busy}
+                            onClick={() => void removePartisipasiProgram(item)}
                             aria-label="Hapus catatan partisipasi"
-                            className="rounded p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
+                            className="rounded p-1 text-red-500 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950/40"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
