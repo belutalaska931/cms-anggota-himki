@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
 import {
   AlertTriangle,
   Building2,
   CalendarClock,
   CheckCircle2,
   ClipboardList,
+  ExternalLink,
+  FileText,
+  FileUp,
   Info,
   Loader2,
   Lock,
@@ -14,6 +17,7 @@ import {
   Store,
   Trash2,
   Users,
+  X,
 } from 'lucide-react'
 import Modal from '../Modal'
 import { supabase } from '../../lib/supabase'
@@ -25,6 +29,12 @@ import {
   normalizeAsetShowroom,
   normalizeProgramDaerah,
 } from '../../utils/dpdGovernance'
+import {
+  compressPdfFile,
+  formatPdfBytes,
+  PDF_MAX_INPUT_BYTES,
+} from '../../utils/pdfCompressor'
+import type { CompressPdfResult } from '../../utils/pdfCompressor'
 import type { DpdAsetShowroom, DpdGovernance, DpdProgramDaerah, ProgramDaerahStatus } from '../../types'
 
 type ModalTab = 'profil' | 'aset' | 'program'
@@ -100,6 +110,14 @@ export default function DpdDetailModal({
   const [nomorSk, setNomorSk] = useState(dpd.nomor_sk ?? '')
   const [tanggalSk, setTanggalSk] = useState(dpd.tanggal_sk?.slice(0, 10) ?? '')
   const [masaBaktiSelesai, setMasaBaktiSelesai] = useState(dpd.masa_bakti_selesai?.slice(0, 10) ?? '')
+
+  // Lampiran PDF SK DPP (bucket privat 'sk-dpd' dengan kompresi otomatis client-side)
+  const [existingSkPath, setExistingSkPath] = useState<string | null>(dpd.dokumen_sk_url ?? null)
+  const [removeExistingSk, setRemoveExistingSk] = useState(false)
+  const [skCompressed, setSkCompressed] = useState<CompressPdfResult | null>(null)
+  const [compressingPdf, setCompressingPdf] = useState(false)
+  const [compressProgress, setCompressProgress] = useState<{ page: number; total: number } | null>(null)
+  const [openingSk, setOpeningSk] = useState(false)
 
   // Bagian 2: Aset & Showroom Bersama
   const [asetList, setAsetList] = useState<DpdAsetShowroom[]>(() => normalizeAsetShowroom(dpd.aset_showroom))
@@ -200,9 +218,61 @@ export default function DpdDetailModal({
     setProgramList((prev) => prev.filter((item) => item.id !== id))
   }
 
+  const handleSelectSkPdf = async (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0] ?? null
+    e.target.value = ''
+    if (!picked) return
+
+    const isPdf =
+      picked.type === 'application/pdf' || picked.name.toLowerCase().endsWith('.pdf')
+    if (!isPdf) {
+      toast.error('Dokumen SK DPP harus berupa file PDF (.pdf).')
+      return
+    }
+    if (picked.size > PDF_MAX_INPUT_BYTES) {
+      toast.error('Ukuran file PDF melebihi batas maksimal 15 MB.')
+      return
+    }
+
+    setCompressingPdf(true)
+    setCompressProgress(null)
+    try {
+      const result = await compressPdfFile(picked, {
+        onProgress: (page, total) => setCompressProgress({ page, total }),
+      })
+      setSkCompressed(result)
+      setRemoveExistingSk(false)
+    } catch (err) {
+      toast.error(
+        `Gagal memproses file PDF: ${err instanceof Error ? err.message : 'File PDF tidak dapat dibaca.'}`,
+      )
+    } finally {
+      setCompressingPdf(false)
+      setCompressProgress(null)
+    }
+  }
+
+  const handleOpenExistingSk = async () => {
+    if (!existingSkPath) return
+    setOpeningSk(true)
+    try {
+      const { data, error } = await supabase.storage
+        .from('sk-dpd')
+        .createSignedUrl(existingSkPath, 3600)
+      if (error || !data?.signedUrl) {
+        throw new Error(error?.message ?? 'Tautan dokumen SK tidak tersedia.')
+      }
+      window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+    } catch (err) {
+      toast.error(`Gagal membuka dokumen SK: ${err instanceof Error ? err.message : 'Terjadi kesalahan'}`)
+    } finally {
+      setOpeningSk(false)
+    }
+  }
+
   const handleSave = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canEdit) return
+    if (!canEdit || compressingPdf) return
 
     if (emailSekretariat.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailSekretariat.trim())) {
       setActiveTab('profil')
@@ -216,8 +286,34 @@ export default function DpdDetailModal({
     }
 
     setBusy(true)
+    let newlyUploadedPath: string | null = null
     try {
-      const payload = {
+      let nextSkPath: string | null = removeExistingSk ? null : existingSkPath
+      const skChanged = Boolean(skCompressed) || (removeExistingSk && Boolean(existingSkPath))
+
+      if (skCompressed) {
+        const cleanSlug = (skCompressed.file.name.replace(/\.pdf$/i, '') || 'sk-dpp')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 48)
+        const targetPath = `${dpd.id}/sk-${Date.now()}-${cleanSlug || 'dokumen'}.pdf`
+        const { error: uploadErr } = await supabase.storage
+          .from('sk-dpd')
+          .upload(targetPath, skCompressed.file, {
+            contentType: 'application/pdf',
+            upsert: false,
+          })
+        if (uploadErr) {
+          throw new Error(
+            `Gagal mengunggah PDF SK ke bucket "sk-dpd": ${uploadErr.message}`,
+          )
+        }
+        newlyUploadedPath = targetPath
+        nextSkPath = targetPath
+      }
+
+      const basePayload = {
         ketua_dpd: ketuaDpd.trim() || null,
         sekretaris_dpd: sekretarisDpd.trim() || null,
         alamat_sekretariat: alamatSekretariat.trim() || null,
@@ -230,8 +326,24 @@ export default function DpdDetailModal({
         program_daerah: programList,
       }
 
-      const { error } = await supabase.from('dpd').update(payload).eq('id', dpd.id)
+      const payloadWithSk = { ...basePayload, dokumen_sk_url: nextSkPath }
+      let { error } = await supabase.from('dpd').update(payloadWithSk).eq('id', dpd.id)
+
+      // Fallback aman bila kolom dokumen_sk_url belum ditambahkan dan user tidak mengubah lampiran SK
+      if (error && !skChanged && (error.code === '42703' || error.message.toLowerCase().includes('dokumen_sk_url'))) {
+        const retry = await supabase.from('dpd').update(basePayload).eq('id', dpd.id)
+        error = retry.error
+      }
+
       if (error) {
+        if (newlyUploadedPath) {
+          await supabase.storage.from('sk-dpd').remove([newlyUploadedPath])
+        }
+        if (error.message.toLowerCase().includes('dokumen_sk_url')) {
+          throw new Error(
+            'Kolom dokumen_sk_url belum tersedia di database. Jalankan migrasi supabase/migrations/2026_sk_dpd_storage.sql di Supabase SQL Editor.',
+          )
+        }
         if (error.message.toLowerCase().includes('column') || error.code === '42703') {
           throw new Error(
             'Kolom tata kelola DPD belum tersedia di database. Jalankan migrasi supabase/migrations/2026_governance_phase1.sql di Supabase SQL Editor.',
@@ -240,8 +352,16 @@ export default function DpdDetailModal({
         throw new Error(error.message)
       }
 
+      // Hapus file SK lama di bucket 'sk-dpd' bila diganti atau dihapus (best effort)
+      if (existingSkPath && existingSkPath !== nextSkPath) {
+        await supabase.storage.from('sk-dpd').remove([existingSkPath])
+      }
+
+      setExistingSkPath(nextSkPath)
+      setSkCompressed(null)
+      setRemoveExistingSk(false)
       toast.success(`Data tata kelola ${dpd.name} berhasil disimpan.`)
-      onSaved({ ...dpd, ...payload })
+      onSaved({ ...dpd, ...payloadWithSk })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal menyimpan data DPD.')
       setBusy(false)
@@ -277,9 +397,14 @@ export default function DpdDetailModal({
             {canEdit ? 'Batal' : 'Tutup'}
           </button>
           {canEdit && (
-            <button type="submit" form="dpd-governance-form" disabled={busy} className="btn-primary">
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-              Simpan Perubahan DPD
+            <button
+              type="submit"
+              form="dpd-governance-form"
+              disabled={busy || compressingPdf}
+              className="btn-primary"
+            >
+              {(busy || compressingPdf) && <Loader2 className="h-4 w-4 animate-spin" />}
+              {compressingPdf ? 'Mengompresi PDF…' : 'Simpan Perubahan DPD'}
             </button>
           )}
         </>
@@ -469,6 +594,129 @@ export default function DpdDetailModal({
                     onChange={(e) => setMasaBaktiSelesai(e.target.value)}
                   />
                 </div>
+              </div>
+
+              {/* Unggah Dokumen PDF SK DPP (Kompresi Otomatis Client-Side -> bucket privat 'sk-dpd') */}
+              <div className="mt-4 border-t border-slate-200/80 pt-4 dark:border-[#1F3834]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                      Dokumen PDF SK DPP (Opsional)
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      Maksimal 15 MB. File di atas 600 KB otomatis dikompresi di browser agar ringan namun stempel &amp; tanda tangan tetap tajam.
+                    </p>
+                  </div>
+
+                  {canEdit && (
+                    <label
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834] ${
+                        compressingPdf || busy ? 'pointer-events-none opacity-60' : ''
+                      }`}
+                    >
+                      <FileUp className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
+                      {existingSkPath && !removeExistingSk ? 'Ganti File PDF SK' : 'Pilih File PDF SK'}
+                      <input
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        onChange={(e) => void handleSelectSkPdf(e)}
+                        disabled={compressingPdf || busy}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                </div>
+
+                {/* Status Mengompresi PDF */}
+                {compressingPdf && (
+                  <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    <span>
+                      Mengompresi PDF…
+                      {compressProgress
+                        ? ` (halaman ${compressProgress.page} dari ${compressProgress.total})`
+                        : ''}
+                    </span>
+                  </div>
+                )}
+
+                {/* Badge Ringkasan Hasil Kompresi Siap Unggah */}
+                {skCompressed && !compressingPdf && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <div>
+                        <div className="font-semibold">
+                          {skCompressed.wasCompressed
+                            ? `Siap unggah: ${formatPdfBytes(skCompressed.compressedSize)} (hemat ${skCompressed.savedPercent}% dari ${formatPdfBytes(skCompressed.originalSize)})`
+                            : `Siap unggah: ${formatPdfBytes(skCompressed.compressedSize)} (ukuran asli sudah optimal)`}
+                        </div>
+                        <div className="mt-0.5 text-[11px] opacity-85">
+                          {skCompressed.file.name}
+                          {skCompressed.pageCount ? ` · ${skCompressed.pageCount} halaman` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSkCompressed(null)}
+                      disabled={busy}
+                      title="Batalkan file terpilih"
+                      className="rounded p-1 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Lampiran PDF SK yang Sudah Tersimpan di Supabase Storage */}
+                {existingSkPath && !removeExistingSk && !skCompressed && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs dark:border-[#1F3834] dark:bg-[#132421]">
+                    <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                      <FileText className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                      <span className="font-medium">Dokumen SK DPP tersimpan (PDF)</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenExistingSk()}
+                        disabled={openingSk}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-[#1F3834] dark:text-slate-200 dark:hover:bg-[#1F3834]"
+                      >
+                        {openingSk ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <ExternalLink className="h-3 w-3" />
+                        )}
+                        Lihat PDF SK
+                      </button>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => setRemoveExistingSk(true)}
+                          disabled={busy}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {removeExistingSk && !skCompressed && (
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                    <span>Lampiran PDF SK akan dihapus saat Anda menekan <strong>Simpan Perubahan DPD</strong>.</span>
+                    <button
+                      type="button"
+                      onClick={() => setRemoveExistingSk(false)}
+                      className="font-semibold underline"
+                    >
+                      Urungkan
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

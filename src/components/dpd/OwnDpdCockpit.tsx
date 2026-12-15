@@ -7,6 +7,8 @@ import {
   Check,
   CheckCircle2,
   ClipboardList,
+  ExternalLink,
+  FileText,
   Info,
   Loader2,
   Mail,
@@ -78,6 +80,25 @@ export default function OwnDpdCockpit({
   const [editingProgId, setEditingProgId] = useState<string | null>(null)
   const [editProgDraft, setEditProgDraft] = useState<DpdProgramDaerah | null>(null)
   const [savingProg, setSavingProg] = useState(false)
+  const [openingSk, setOpeningSk] = useState(false)
+
+  const handleOpenSkPdf = async () => {
+    if (!dpd.dokumen_sk_url) return
+    setOpeningSk(true)
+    try {
+      const { data, error } = await supabase.storage
+        .from('sk-dpd')
+        .createSignedUrl(dpd.dokumen_sk_url, 3600)
+      if (error || !data?.signedUrl) {
+        throw new Error(error?.message ?? 'Tautan PDF SK tidak tersedia.')
+      }
+      window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+    } catch (err) {
+      toast.error(`Gagal membuka PDF SK: ${err instanceof Error ? err.message : 'Terjadi kesalahan'}`)
+    } finally {
+      setOpeningSk(false)
+    }
+  }
 
   useEffect(() => {
     setAsetList(normalizeAsetShowroom(dpd.aset_showroom))
@@ -268,9 +289,27 @@ export default function OwnDpdCockpit({
                       Wilayah Anda
                     </span>
                   </div>
-                  <p className="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">
-                    No. SK DPP: {dpd.nomor_sk || 'Belum diinput'}
-                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                    <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                      No. SK DPP: {dpd.nomor_sk || 'Belum diinput'}
+                    </p>
+                    {dpd.dokumen_sk_url && (
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenSkPdf()}
+                        disabled={openingSk}
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-200 dark:hover:bg-[#1F3834]"
+                      >
+                        {openingSk ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <FileText className="h-3 w-3 text-rose-500" />
+                        )}
+                        <span>PDF SK</span>
+                        <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 

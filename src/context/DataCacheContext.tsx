@@ -21,6 +21,8 @@ const YOUTH_COL_TIERS = [
 
 // Kolom ringkas & eksplisit (tanpa select('*') dan tanpa kolom berat seperti foto/dokumen/pabrik)
 const DPD_GOV_COLS =
+  'id, name, ketua_dpd, sekretaris_dpd, alamat_sekretariat, email_sekretariat, telepon_sekretariat, nomor_sk, tanggal_sk, masa_bakti_selesai, dokumen_sk_url, aset_showroom, program_daerah'
+const DPD_GOV_COLS_FALLBACK =
   'id, name, ketua_dpd, sekretaris_dpd, alamat_sekretariat, email_sekretariat, telepon_sekretariat, nomor_sk, tanggal_sk, masa_bakti_selesai, aset_showroom, program_daerah'
 
 const TIKET_LIST_COLS =
@@ -214,6 +216,11 @@ async function fetchDpdList(lockedDpdId: string | null): Promise<{
   const primary = await build(DPD_GOV_COLS)
   if (!primary.error) {
     return { rows: (primary.data ?? []) as unknown as DpdGovernance[], schemaPending: false }
+  }
+
+  const secondary = await build(DPD_GOV_COLS_FALLBACK)
+  if (!secondary.error) {
+    return { rows: (secondary.data ?? []) as unknown as DpdGovernance[], schemaPending: false }
   }
 
   const fallback = await build('id, name')
