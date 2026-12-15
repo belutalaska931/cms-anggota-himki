@@ -38,6 +38,7 @@ import { exportAnggotaToCsv, exportAnggotaToWixJson } from '../lib/exportAnggota
 import { formatCompanyName } from '../lib/formatCompany'
 import { maskEmail, maskPhone } from '../lib/mask'
 import { calculateMemberCompleteness } from '../utils/completeness'
+import { logAuditActivity } from '../utils/auditLogger'
 import { useAuth } from '../context/AuthContext'
 import { useDataCache } from '../context/DataCacheContext'
 import { useUI } from '../context/UIContext'
@@ -265,9 +266,21 @@ export default function MembersPage() {
       }
       if (format === 'csv') {
         exportAnggotaToCsv(filteredMembers, dpdName)
+        void logAuditActivity({
+          module: 'Keanggotaan',
+          action: 'Export CSV Data Anggota',
+          targetLabel: `${filteredMembers.length} Perusahaan Anggota`,
+          details: { format: 'CSV', jumlah_baris: filteredMembers.length, filter_dpd: effectiveDpd ? dpdName(effectiveDpd) : 'Semua DPD' },
+        })
         toast.success(`${filteredMembers.length.toLocaleString('id-ID')} data anggota berhasil diekspor ke CSV / Excel.`)
       } else {
         exportAnggotaToWixJson(filteredMembers, dpdName)
+        void logAuditActivity({
+          module: 'Keanggotaan',
+          action: 'Export JSON Sinkronisasi Website',
+          targetLabel: `${filteredMembers.length} Perusahaan Anggota`,
+          details: { format: 'JSON Wix CMS', jumlah_baris: filteredMembers.length },
+        })
         toast.success(`${filteredMembers.length.toLocaleString('id-ID')} data anggota berhasil diekspor ke JSON Wix CMS.`)
       }
     } catch (e) {
@@ -359,7 +372,18 @@ export default function MembersPage() {
     if (error) {
       toast.error(`Gagal menghapus: ${error.message}`)
     } else {
-      toast.success(`${formatCompanyName(toDelete.nama_perusahaan, toDelete.badan_usaha)} berhasil dihapus.`)
+      const deletedName = formatCompanyName(toDelete.nama_perusahaan, toDelete.badan_usaha)
+      toast.success(`${deletedName} berhasil dihapus.`)
+      void logAuditActivity({
+        module: 'Keanggotaan',
+        action: 'Hapus Anggota',
+        targetId: toDelete.id,
+        targetLabel: `${deletedName} (${toDelete.nomor_anggota})`,
+        details: {
+          nomor_anggota: toDelete.nomor_anggota,
+          dpd: dpdName(toDelete.dpd_id),
+        },
+      })
       if (rows.length === 1 && safePage > 0) setPage((p) => Math.max(0, p - 1))
       await invalidateAndRefetch()
     }
@@ -382,6 +406,12 @@ export default function MembersPage() {
       toast.error(`Gagal menghapus massal: ${error.message}`)
     } else {
       toast.success(`${ids.length} anggota terpilih berhasil dihapus.`)
+      void logAuditActivity({
+        module: 'Keanggotaan',
+        action: 'Hapus Massal Anggota',
+        targetLabel: `${ids.length} Anggota Terpilih`,
+        details: { jumlah_dihapus: ids.length },
+      })
       if (ids.length >= rows.length && safePage > 0) setPage((p) => Math.max(0, p - 1))
       setSelectedIds(new Set())
       await invalidateAndRefetch()

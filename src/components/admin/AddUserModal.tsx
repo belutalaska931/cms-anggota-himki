@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import Modal from '../Modal'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../context/ToastContext'
+import { logAuditActivity } from '../../utils/auditLogger'
 import type { Dpd, UserRole } from '../../types'
 
 /** Ambil pesan error dari respons Edge Function (body JSON { error }), fallback ke message bawaan. */
@@ -61,6 +62,18 @@ export default function AddUserModal({ dpds, onClose, onCreated }: Props) {
       const payloadError = (data as { error?: string } | null)?.error
       if (payloadError) throw new Error(payloadError)
       toast.success(`Akun ${fullName.trim()} berhasil dibuat.`)
+      const targetDpdName =
+        role === 'admin_dpd' ? dpds.find((d) => d.id === dpdId)?.name ?? dpdId : 'Nasional (DPP)'
+      void logAuditActivity({
+        module: 'Manajemen User',
+        action: 'Buat Akun Admin Baru',
+        targetLabel: `${fullName.trim()} (${email.trim()})`,
+        details: {
+          email: email.trim(),
+          role,
+          wilayah_dpd: targetDpdName,
+        },
+      })
       onCreated()
     } catch (err) {
       toast.error(`Gagal membuat user: ${err instanceof Error ? err.message : 'Terjadi kesalahan'}`)

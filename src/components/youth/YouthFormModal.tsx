@@ -5,6 +5,7 @@ import Modal from '../Modal'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
+import { logAuditActivity } from '../../utils/auditLogger'
 import {
   buildWhatsappUrl,
   normalizeInstagramHandle,
@@ -88,8 +89,20 @@ export default function YouthFormModal({ member, dpds, onClose, onSaved }: Props
         if (lockedDpdId) q = q.eq('dpd_id', lockedDpdId)
         const { data, error: updateErr } = await q.select().single()
         if (updateErr) throw updateErr
+        const saved = (data as unknown as YouthMember) ?? { ...member, ...payload }
+        void logAuditActivity({
+          module: 'Youth HIMKI',
+          action: 'Perbarui Anggota Youth',
+          targetId: saved.id,
+          targetLabel: cleanName,
+          details: {
+            nama_usaha: cleanUsaha,
+            kategori_peran: kategoriPeran,
+            dpd: dpds.find((d) => d.id === targetDpdId)?.name ?? targetDpdId,
+          },
+        })
         toast.success(`Data Youth "${cleanName}" berhasil diperbarui.`)
-        onSaved((data as unknown as YouthMember) ?? { ...member, ...payload })
+        onSaved(saved)
       } else {
         const { data, error: insertErr } = await supabase
           .from('youth_members')
@@ -97,8 +110,20 @@ export default function YouthFormModal({ member, dpds, onClose, onSaved }: Props
           .select()
           .single()
         if (insertErr) throw insertErr
+        const saved = (data as unknown as YouthMember) ?? undefined
+        void logAuditActivity({
+          module: 'Youth HIMKI',
+          action: 'Tambah Anggota Youth',
+          targetId: saved?.id,
+          targetLabel: cleanName,
+          details: {
+            nama_usaha: cleanUsaha,
+            kategori_peran: kategoriPeran,
+            dpd: dpds.find((d) => d.id === targetDpdId)?.name ?? targetDpdId,
+          },
+        })
         toast.success(`Anggota Youth "${cleanName}" berhasil ditambahkan.`)
-        onSaved((data as unknown as YouthMember) ?? undefined)
+        onSaved(saved)
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menyimpan data Youth HIMKI.'

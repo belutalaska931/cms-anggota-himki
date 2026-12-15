@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { clearAllDataCaches } from './DataCacheContext'
+import { setAuditActorCache } from '../utils/auditLogger'
 import type { Profile } from '../types'
 
 interface AuthContextValue {
@@ -59,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!s) {
+      setAuditActorCache(null)
       setProfile(null)
       setProfileError(null)
       return
@@ -66,6 +68,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await fetchProfile(s.user.id)
     setProfile(res.profile)
     setProfileError(res.error)
+    setAuditActorCache(
+      res.profile
+        ? {
+            userId: s.user.id,
+            email: s.user.email ?? res.profile.email ?? null,
+            fullName: res.profile.full_name,
+            role: res.profile.role,
+          }
+        : null,
+    )
   }, [])
 
   useEffect(() => {
@@ -112,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const signOut = useCallback(async () => {
+    setAuditActorCache(null)
     clearAllDataCaches()
     await supabase.auth.signOut()
     setSession(null)

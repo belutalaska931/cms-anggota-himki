@@ -22,6 +22,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useDataCache } from '../../context/DataCacheContext'
 import { useToast } from '../../context/ToastContext'
 import { generateKodeTiket, TIKET_KATEGORI, TIKET_PRIORITAS } from '../../types/helpdesk'
+import { logAuditActivity } from '../../utils/auditLogger'
 import type { Anggota } from '../../types/anggota'
 import type { TiketAspirasi, TiketPrioritas } from '../../types/helpdesk'
 
@@ -124,6 +125,20 @@ export default function MemberHelpdeskSection({ member, dpdName }: Props) {
       if (!created) throw new Error(lastError ?? 'Gagal mengajukan keluhan / aspirasi.')
 
       upsertCachedTiket(created)
+      void logAuditActivity({
+        module: 'Helpdesk & Aspirasi',
+        action: 'Buat Tiket Aspirasi',
+        targetId: created.id,
+        targetLabel: `${created.kode_tiket} — ${created.judul}`,
+        details: {
+          kode_tiket: created.kode_tiket,
+          perusahaan: member.nama_perusahaan,
+          dpd: dpdName,
+          kategori,
+          prioritas,
+          sumber: 'Portal Mandiri Anggota',
+        },
+      })
       setJudul('')
       setKronologi('')
       setLampiranUrl('')

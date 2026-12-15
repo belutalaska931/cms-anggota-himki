@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext'
 import { formatCompanyName } from '../../lib/formatCompany'
 import { resolveKtaDates } from '../../lib/kta'
 import { generateProtectedKtaPdf } from '../../utils/securePdfManager'
+import { logAuditActivity } from '../../utils/auditLogger'
 import type { Anggota } from '../../types/anggota'
 
 interface Props {
@@ -71,6 +72,17 @@ export default function KtaModal({ member, dpdName, onClose }: Props) {
         namaPerusahaan: displayName,
         dpdName,
         mode,
+      })
+      void logAuditActivity({
+        module: 'Keanggotaan',
+        action: mode === 'download' ? 'Unduh KTA Digital PDF' : 'Pratinjau KTA Digital PDF',
+        targetId: member.id,
+        targetLabel: `${displayName} (${member.nomor_anggota})`,
+        details: {
+          nomor_anggota: member.nomor_anggota,
+          dpd: dpdName,
+          id_dokumen: fingerprint,
+        },
       })
       toast.success(
         mode === 'download'

@@ -19,6 +19,7 @@ import { formatCompanyName } from '../../lib/formatCompany'
 import { maskEmail, maskPhone } from '../../lib/mask'
 import { safeHttpUrl } from '../../lib/smartFormat'
 import { openAuthenticatedStoragePdf } from '../../utils/securePdfManager'
+import { logAuditActivity } from '../../utils/auditLogger'
 import { useAuth } from '../../context/AuthContext'
 import { useUI } from '../../context/UIContext'
 import { useToast } from '../../context/ToastContext'
@@ -85,6 +86,13 @@ export default function MemberDetailModal({ member, dpdName, onClose, onOpenKta,
       return
     }
     setConfirmUnlink(false)
+    void logAuditActivity({
+      module: 'Keanggotaan',
+      action: 'Reset Ikatan Akun Portal Anggota',
+      targetId: member.id,
+      targetLabel: `${formatCompanyName(member.nama_perusahaan, member.badan_usaha)} (${member.nomor_anggota})`,
+      details: { dpd: dpdName },
+    })
     toast.success('Ikatan akun portal mandiri berhasil direset. Perusahaan dapat mengaktivasi ulang dengan email PIC baru.')
     onAccountReset?.()
   }

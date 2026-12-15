@@ -27,6 +27,7 @@ import YouthFormModal from '../components/youth/YouthFormModal'
 import { supabase } from '../lib/supabase'
 import { exportYouthToCsv } from '../lib/youthCsv'
 import { exportYouthToPdf } from '../lib/exportYouthPdf'
+import { logAuditActivity } from '../utils/auditLogger'
 import { useAuth } from '../context/AuthContext'
 import { useDataCache } from '../context/DataCacheContext'
 import { useUI } from '../context/UIContext'
@@ -243,6 +244,15 @@ export default function YouthPage() {
       return
     }
     exportYouthToCsv(filteredYouth, dpdName)
+    void logAuditActivity({
+      module: 'Youth HIMKI',
+      action: 'Export CSV Direktori Youth',
+      targetLabel: `${filteredYouth.length} Anggota Youth`,
+      details: {
+        jumlah_baris: filteredYouth.length,
+        cakupan_dpd: isAdminDpd ? ownDpdName : dpdFilter ? dpdName(dpdFilter) : 'Nasional',
+      },
+    })
     toast.success(`${filteredYouth.length.toLocaleString('id-ID')} data Youth HIMKI berhasil diekspor ke CSV.`)
   }
 
@@ -265,6 +275,16 @@ export default function YouthPage() {
         scopeDpdName: scopeDpd,
         activeKategori: kategoriFilter || null,
         activeSearch: search || null,
+      })
+      void logAuditActivity({
+        module: 'Youth HIMKI',
+        action: 'Export PDF Direktori Youth',
+        targetLabel: filename,
+        details: {
+          jumlah_baris: filteredYouth.length,
+          cakupan: scopeDpd ?? 'Seluruh Wilayah Nasional',
+          kategori_filter: kategoriFilter || 'Semua',
+        },
       })
       toast.success(
         `${filteredYouth.length.toLocaleString('id-ID')} data Youth HIMKI berhasil diekspor ke ${filename}.`,
@@ -289,6 +309,17 @@ export default function YouthPage() {
         toast.error(`Gagal menghapus: ${error.message}`)
       } else {
         toast.success(`"${toDelete.nama_lengkap}" berhasil dihapus dari direktori Youth HIMKI.`)
+        void logAuditActivity({
+          module: 'Youth HIMKI',
+          action: 'Hapus Anggota Youth',
+          targetId: toDelete.id,
+          targetLabel: toDelete.nama_lengkap,
+          details: {
+            nama_usaha: toDelete.nama_usaha || '-',
+            dpd: dpdName(toDelete.dpd_id),
+            kategori_peran: toDelete.kategori_peran || 'Anggota Youth',
+          },
+        })
         removeCachedYouth(toDelete.id)
         if (rows.length === 1 && safePage > 0) setPage((p) => Math.max(0, p - 1))
         void invalidateYouth()

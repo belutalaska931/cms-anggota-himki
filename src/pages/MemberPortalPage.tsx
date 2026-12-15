@@ -31,6 +31,7 @@ import { formatCompanyName } from '../lib/formatCompany'
 import { formatIdDate, resolveKtaDates } from '../lib/kta'
 import { calculateMemberCompleteness } from '../utils/completeness'
 import { generateProtectedKtaPdf } from '../utils/securePdfManager'
+import { logAuditActivity } from '../utils/auditLogger'
 import { useAuth } from '../context/AuthContext'
 import { useDataCache } from '../context/DataCacheContext'
 import { useToast } from '../context/ToastContext'
@@ -149,15 +150,28 @@ export default function MemberPortalPage() {
     setDownloadingKta(true)
     try {
       await preloadImage('/kta-bg.jpg')
+      const companyLabel = formatCompanyName(member.nama_perusahaan, member.badan_usaha)
       const { fingerprint } = await generateProtectedKtaPdf({
         element: ktaCaptureRef.current,
         width: KTA_WIDTH,
         height: KTA_HEIGHT,
         memberId: member.id,
         nomorAnggota: member.nomor_anggota,
-        namaPerusahaan: formatCompanyName(member.nama_perusahaan, member.badan_usaha),
+        namaPerusahaan: companyLabel,
         dpdName,
         mode: 'download',
+      })
+      void logAuditActivity({
+        module: 'Keanggotaan',
+        action: 'Unduh KTA Digital PDF',
+        targetId: member.id,
+        targetLabel: `${companyLabel} (${member.nomor_anggota})`,
+        details: {
+          nomor_anggota: member.nomor_anggota,
+          dpd: dpdName,
+          id_dokumen: fingerprint,
+          sumber: 'Portal Mandiri Anggota',
+        },
       })
       toast.success(`KTA Digital terproteksi berhasil diunduh (${fingerprint}).`)
     } catch (err) {

@@ -20,6 +20,7 @@ import { formatLastLogin } from '../../lib/kta'
 import { safeHttpUrl } from '../../lib/smartFormat'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
+import { logAuditActivity } from '../../utils/auditLogger'
 import type { TiketAspirasi, TiketStatus } from '../../types/helpdesk'
 
 const DPD_ALLOWED_STATUSES: TiketStatus[] = [
@@ -99,6 +100,44 @@ export default function TicketDetailModal({ ticket, companyName, dpdName, onClos
         ...ticket,
         ...patch,
       }
+
+      const statusChanged = ticket.status !== status
+      const replyChanged = isAdminDpd
+        ? (ticket.tanggapan_dpd ?? '').trim() !== tanggapanDpd.trim() && tanggapanDpd.trim().length > 0
+        : (ticket.tanggapan_dpp ?? '').trim() !== tanggapanDpp.trim() && tanggapanDpp.trim().length > 0
+
+      if (statusChanged) {
+        void logAuditActivity({
+          module: 'Helpdesk & Aspirasi',
+          action: 'Ubah Status / Eskalasi Tiket',
+          targetId: ticket.id,
+          targetLabel: `${ticket.kode_tiket} — ${ticket.judul}`,
+          details: {
+            perusahaan: displayCompany,
+            dpd: dpdName,
+            status_lama: ticket.status,
+            status_baru: status,
+            eskalasi: status === 'Dieskalasi ke DPP' ? 'DPD -> DPP Pusat' : undefined,
+          },
+        })
+      }
+
+      if (replyChanged) {
+        const replyText = (isAdminDpd ? tanggapanDpd : tanggapanDpp).trim()
+        void logAuditActivity({
+          module: 'Helpdesk & Aspirasi',
+          action: 'Balas Tiket Aspirasi',
+          targetId: ticket.id,
+          targetLabel: `${ticket.kode_tiket} — ${ticket.judul}`,
+          details: {
+            perusahaan: displayCompany,
+            jenjang: isAdminDpd ? 'DPD Wilayah' : 'DPP Pusat',
+            status_tiket: status,
+            ringkasan_balasan: replyText.length > 140 ? `${replyText.slice(0, 140)}…` : replyText,
+          },
+        })
+      }
+
       toast.success(`Tiket ${ticket.kode_tiket} berhasil diperbarui (${status}).`)
       onSaved(updated)
     } catch (err) {

@@ -20,6 +20,7 @@ import {
 import Modal from '../Modal'
 import { CompanyLogo, IuranBadge, normalizeRiwayatPartisipasi } from './MemberParts'
 import { supabase } from '../../lib/supabase'
+import { formatCompanyName } from '../../lib/formatCompany'
 import {
   compressLogoImage,
   compressProductPhoto,
@@ -35,6 +36,7 @@ import {
 import { addYears, parseDateOnly, toIsoDate } from '../../lib/kta'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
+import { logAuditActivity } from '../../utils/auditLogger'
 import {
   BADAN_USAHA,
   BIDANG_FURNITURE_OPTIONS,
@@ -700,6 +702,30 @@ export default function MemberFormModal({ member, dpds, onClose, onSaved }: Prop
         }
         throw new Error(error.message)
       }
+
+      const displayCompany = formatCompanyName(payload.nama_perusahaan, payload.badan_usaha)
+      const isVerify =
+        Boolean(member) &&
+        member?.status_keanggotaan !== 'Aktif' &&
+        payload.status_keanggotaan === 'Aktif'
+
+      void logAuditActivity({
+        module: 'Keanggotaan',
+        action: !member
+          ? 'Tambah Anggota Baru'
+          : isVerify
+            ? 'Verifikasi & Perbarui Anggota'
+            : 'Perbarui Data Anggota',
+        targetId: member?.id,
+        targetLabel: `${displayCompany} (${payload.nomor_anggota})`,
+        details: {
+          nomor_anggota: payload.nomor_anggota,
+          skala_usaha: payload.skala_usaha,
+          status_keanggotaan: payload.status_keanggotaan,
+          is_ekspor: payload.is_ekspor,
+          status_iuran: payload.status_iuran,
+        },
+      })
 
       toast.success(member ? 'Data anggota berhasil diperbarui.' : 'Anggota baru berhasil ditambahkan.')
       onSaved()

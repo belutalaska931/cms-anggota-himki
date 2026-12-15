@@ -8,6 +8,7 @@ import { isValidWebUrl, normalizeUrl } from '../../lib/smartFormat'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { generateKodeTiket, TIKET_KATEGORI, TIKET_PRIORITAS } from '../../types/helpdesk'
+import { logAuditActivity } from '../../utils/auditLogger'
 import type { Anggota } from '../../types/anggota'
 import type { DpdGovernance } from '../../types'
 import type { TiketAspirasi, TiketPrioritas } from '../../types/helpdesk'
@@ -117,6 +118,19 @@ export default function CreateTicketModal({ anggotaList, dpdList, onClose, onCre
       }
 
       toast.success(`Tiket ${createdRow.kode_tiket} berhasil dicatat.`)
+      void logAuditActivity({
+        module: 'Helpdesk & Aspirasi',
+        action: 'Buat Tiket Aspirasi',
+        targetId: createdRow.id,
+        targetLabel: `${createdRow.kode_tiket} — ${createdRow.judul}`,
+        details: {
+          kode_tiket: createdRow.kode_tiket,
+          perusahaan: formatCompanyName(selectedAnggota.nama_perusahaan, selectedAnggota.badan_usaha),
+          dpd: dpdMap.get(selectedAnggota.dpd_id) ?? 'DPD HIMKI',
+          kategori,
+          prioritas,
+        },
+      })
       onCreated(createdRow)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Terjadi kesalahan saat mencatat aspirasi.')

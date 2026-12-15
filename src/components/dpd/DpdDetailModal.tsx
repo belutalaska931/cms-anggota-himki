@@ -36,6 +36,7 @@ import {
 } from '../../utils/pdfCompressor'
 import type { CompressPdfResult } from '../../utils/pdfCompressor'
 import { openAuthenticatedStoragePdf } from '../../utils/securePdfManager'
+import { logAuditActivity } from '../../utils/auditLogger'
 import type { DpdAsetShowroom, DpdGovernance, DpdProgramDaerah, ProgramDaerahStatus } from '../../types'
 
 type ModalTab = 'profil' | 'aset' | 'program'
@@ -259,6 +260,16 @@ export default function DpdDetailModal({
     setOpeningSk(true)
     try {
       await openAuthenticatedStoragePdf('sk-dpd', existingSkPath)
+      void logAuditActivity({
+        module: 'Tata Kelola DPD',
+        action: 'Akses / Lihat Dokumen SK DPP',
+        targetId: dpd.id,
+        targetLabel: dpd.name,
+        details: {
+          nomor_sk: nomorSk.trim() || dpd.nomor_sk || '-',
+          storage_path: existingSkPath,
+        },
+      })
     } catch (err) {
       toast.error(`Gagal membuka dokumen SK: ${err instanceof Error ? err.message : 'Terjadi kesalahan'}`)
     } finally {
@@ -373,6 +384,58 @@ export default function DpdDetailModal({
       // Hapus file SK lama di bucket 'sk-dpd' bila diganti atau dihapus (best effort)
       if (existingSkPath && existingSkPath !== nextSkPath && !/^https?:\/\//i.test(existingSkPath)) {
         await supabase.storage.from('sk-dpd').remove([existingSkPath])
+      }
+
+      // Hitung ringkasan kolom yang diubah untuk catatan Audit Log
+      const changedFields: string[] = []
+      if ((dpd.ketua_dpd ?? '') !== ketuaDpd.trim()) changedFields.push('Ketua DPD')
+      if ((dpd.sekretaris_dpd ?? '') !== sekretarisDpd.trim()) changedFields.push('Sekretaris DPD')
+      if ((dpd.alamat_sekretariat ?? '') !== alamatSekretariat.trim()) changedFields.push('Alamat Sekretariat')
+      if ((dpd.email_sekretariat ?? '') !== emailSekretariat.trim()) changedFields.push('Email Sekretariat')
+      if ((dpd.telepon_sekretariat ?? '') !== teleponSekretariat.trim()) changedFields.push('Telepon Sekretariat')
+      if ((dpd.nomor_sk ?? '') !== nomorSk.trim()) changedFields.push('Nomor SK DPP')
+      if ((dpd.tanggal_sk?.slice(0, 10) ?? '') !== tanggalSk) changedFields.push('Tanggal SK')
+      if ((dpd.masa_bakti_selesai?.slice(0, 10) ?? '') !== masaBaktiSelesai) changedFields.push('Masa Bakti / Status Musda')
+      if (JSON.stringify(normalizeAsetShowroom(dpd.aset_showroom)) !== JSON.stringify(asetList)) {
+        changedFields.push('Aset & Showroom')
+      }
+      if (JSON.stringify(normalizeProgramDaerah(dpd.program_daerah)) !== JSON.stringify(programList)) {
+        changedFields.push('Program Daerah')
+      }
+      if (removeExistingSk && !skCompressed) changedFields.push('Hapus Lampiran SK')
+
+      // Catat Audit Log pembaruan data & legalitas DPD
+      const musdaStatus = getMusdaStatus(masaBaktiSelesai || null)
+      void logAuditActivity({
+        module: 'Tata Kelola DPD',
+        action: 'Perbarui Data & Legalitas DPD',
+        targetId: dpd.id,
+        targetLabel: dpd.name,
+        details: {
+          field_diubah: changedFields.length > 0 ? changedFields : ['Profil & Legalitas DPD'],
+          ketua_dpd: ketuaDpd.trim() || '-',
+          nomor_sk: nomorSk.trim() || '-',
+          tanggal_sk: tanggalSk || '-',
+          masa_bakti_selesai: masaBaktiSelesai || '-',
+          status_musda: musdaStatus.label,
+        },
+      })
+
+      // Catat Audit Log khusus bila ada unggah/ganti file PDF SK DPP
+      if (skCompressed && newlyUploadedPath) {
+        void logAuditActivity({
+          module: 'Tata Kelola DPD',
+          action: 'Unggah File SK DPP',
+          targetId: dpd.id,
+          targetLabel: dpd.name,
+          details: {
+            nama_file: skCompressed.file.name,
+            ukuran_asli: formatPdfBytes(skCompressed.originalSize),
+            ukuran_unggah: formatPdfBytes(skCompressed.compressedSize),
+            penghematan_persen: skCompressed.savedPercent,
+            storage_path: newlyUploadedPath,
+          },
+        })
       }
 
       setExistingSkPath(nextSkPath)

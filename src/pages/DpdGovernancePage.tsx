@@ -31,6 +31,7 @@ import { useAuth } from '../context/AuthContext'
 import { useDataCache } from '../context/DataCacheContext'
 import { useToast } from '../context/ToastContext'
 import { openAuthenticatedStoragePdf } from '../utils/securePdfManager'
+import { logAuditActivity } from '../utils/auditLogger'
 import type { DpdGovernance } from '../types'
 
 interface EnrichedDpd {
@@ -117,6 +118,16 @@ export default function DpdGovernancePage() {
     setOpeningSkDpdId(dpd.id)
     try {
       await openAuthenticatedStoragePdf('sk-dpd', skPath)
+      void logAuditActivity({
+        module: 'Tata Kelola DPD',
+        action: 'Akses / Lihat Dokumen SK DPP',
+        targetId: dpd.id,
+        targetLabel: dpd.name,
+        details: {
+          nomor_sk: dpd.nomor_sk || '-',
+          storage_path: skPath,
+        },
+      })
     } catch (err) {
       toast.error(`Gagal membuka SK ${dpd.name}: ${err instanceof Error ? err.message : 'Akses ditolak'}`)
     } finally {

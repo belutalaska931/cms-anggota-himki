@@ -3,6 +3,7 @@ import {
   BookOpen,
   Building2,
   Check,
+  History,
   KeyRound,
   Loader2,
   RotateCcw,
@@ -20,6 +21,7 @@ import { formatLastLogin } from '../lib/kta'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
+import { logAuditActivity } from '../utils/auditLogger'
 import type { Dpd, Profile, UserRole } from '../types'
 
 interface DraftAssignment {
@@ -55,6 +57,7 @@ export default function AdminDpdPage() {
   const [addOpen, setAddOpen] = useState(false)
   const [resetTarget, setResetTarget] = useState<Profile | null>(null)
   const [resetting, setResetting] = useState(false)
+  const [activeTab, setActiveTab] = useState<'users' | 'audit'>('users')
 
   const loadData = useCallback(
     async (silent = false) => {
@@ -168,6 +171,21 @@ export default function AdminDpdPage() {
         ),
       )
       revertDraft(p.id)
+      const oldDpdName = p.dpd?.name ?? (p.dpd_id ? dpdMap.get(p.dpd_id) ?? p.dpd_id : 'Nasional (DPP)')
+      const newDpdName = assignedDpd?.name ?? 'Nasional (DPP)'
+      void logAuditActivity({
+        module: 'Manajemen User',
+        action: 'Ubah Role / Wilayah Admin',
+        targetId: p.id,
+        targetLabel: p.full_name,
+        details: {
+          email: p.email ?? '-',
+          role_lama: p.role,
+          role_baru: draft.role,
+          wilayah_lama: oldDpdName,
+          wilayah_baru: newDpdName,
+        },
+      })
       toast.success(`Penugasan akun "${p.full_name}" berhasil diperbarui.`)
     } catch (e) {
       toast.error(`Gagal menyimpan perubahan: ${e instanceof Error ? e.message : 'Terjadi kesalahan'}`)
@@ -188,6 +206,16 @@ export default function AdminDpdPage() {
       return
     }
     toast.success(`Email reset password telah dikirim ke ${resetTarget.email}.`)
+    void logAuditActivity({
+      module: 'Manajemen User',
+      action: 'Reset Password Admin',
+      targetId: resetTarget.id,
+      targetLabel: `${resetTarget.full_name} (${resetTarget.email})`,
+      details: {
+        email: resetTarget.email,
+        role: resetTarget.role,
+      },
+    })
     setResetTarget(null)
   }
 
@@ -226,8 +254,43 @@ export default function AdminDpdPage() {
         </div>
       </div>
 
-      {/* Ringkasan Singkat */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Tab Switcher: Daftar Akun Admin vs Audit Log */}
+      <div className="inline-flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-[#1F3834] dark:bg-[#132421]">
+        <button
+          type="button"
+          onClick={() => setActiveTab('users')}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+            activeTab === 'users'
+              ? 'tab-accent-active shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
+          }`}
+        >
+          <UserCog className="h-4 w-4" />
+          Daftar Akun Admin
+          <span className="rounded-full bg-black/10 px-1.5 py-0.5 text-[10px] font-bold dark:bg-white/15">
+            {profiles.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('audit')}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+            activeTab === 'audit'
+              ? 'tab-accent-active shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
+          }`}
+        >
+          <History className="h-4 w-4" />
+          Audit Log
+        </button>
+      </div>
+
+      {activeTab === 'audit' ? (
+        <AuditLogPanel />
+      ) : (
+        <>
+          {/* Ringkasan Singkat */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="card flex items-center gap-3.5 p-4">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy dark:bg-navy-500/20 dark:text-navy-100">
             <UserCog className="h-5 w-5" />
@@ -526,8 +589,6 @@ export default function AdminDpdPage() {
         />
       )}
 
-      <AuditLogPanel />
-
       {/* Panduan Menambah User Baru di Supabase Auth Dashboard */}
       <div className="card border-navy-100 bg-navy-50/40 p-5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-start gap-3">
@@ -566,6 +627,8 @@ export default function AdminDpdPage() {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   )
 }

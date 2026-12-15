@@ -7,6 +7,7 @@ import { downloadYouthTemplateCsv, validateYouthImportCsv } from '../../lib/yout
 import type { ParsedYouthImportRow } from '../../lib/youthCsv'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
+import { logAuditActivity } from '../../utils/auditLogger'
 import type { Dpd } from '../../types'
 
 const BATCH_SIZE = 100
@@ -89,6 +90,15 @@ export default function YouthImportCsvModal({ dpds, onClose, onImported }: Props
       toast.success(
         `${importedCount.toLocaleString('id-ID')} anggota Youth HIMKI berhasil diimpor.`,
       )
+      void logAuditActivity({
+        module: 'Youth HIMKI',
+        action: 'Import CSV Anggota Youth',
+        targetLabel: `${importedCount} Anggota Youth (${fileName || 'CSV'})`,
+        details: {
+          nama_file: fileName || '-',
+          jumlah_diimpor: importedCount,
+        },
+      })
       onImported()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Terjadi kesalahan saat mengimpor CSV Youth.')

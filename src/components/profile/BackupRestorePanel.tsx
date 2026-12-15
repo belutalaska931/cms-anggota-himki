@@ -22,6 +22,7 @@ import type { ParsedBackupPreview, RestoreProgress } from '../../lib/backupResto
 import { useAuth } from '../../context/AuthContext'
 import { useDataCache } from '../../context/DataCacheContext'
 import { useToast } from '../../context/ToastContext'
+import { logAuditActivity } from '../../utils/auditLogger'
 
 export default function BackupRestorePanel() {
   const { user, profile } = useAuth()
@@ -58,6 +59,15 @@ export default function BackupRestorePanel() {
         res.counts.tiket_aspirasi
       const info = `Berhasil mengunduh ${res.filename} (${total.toLocaleString('id-ID')} total baris data).`
       setLastExportInfo(info)
+      void logAuditActivity({
+        module: 'Sistem & Backup',
+        action: 'Export Full Backup JSON',
+        targetLabel: res.filename,
+        details: {
+          total_baris: total,
+          ...res.counts,
+        },
+      })
       toast.success(info)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal membuat file backup.')
@@ -104,6 +114,15 @@ export default function BackupRestorePanel() {
       setRestoreDoneMsg(msg)
       setAckChecked(false)
       setConfirmWord('')
+      void logAuditActivity({
+        module: 'Sistem & Backup',
+        action: 'Restore Full Backup JSON',
+        targetLabel: fileName || 'Backup JSON HIMKI',
+        details: {
+          total_dipulihkan: summary.totalRestored,
+          ...summary.restored,
+        },
+      })
       toast.success(msg)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal memulihkan data backup.')

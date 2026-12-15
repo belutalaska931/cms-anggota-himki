@@ -32,6 +32,7 @@ import {
   normalizeProgramDaerah,
 } from '../../utils/dpdGovernance'
 import { openAuthenticatedStoragePdf } from '../../utils/securePdfManager'
+import { logAuditActivity } from '../../utils/auditLogger'
 import type { DpdAsetShowroom, DpdGovernance, DpdProgramDaerah, ProgramDaerahStatus } from '../../types'
 
 const OWNERSHIP_PRESETS = [
@@ -90,6 +91,16 @@ export default function OwnDpdCockpit({
     setOpeningSk(true)
     try {
       await openAuthenticatedStoragePdf('sk-dpd', skFilePath)
+      void logAuditActivity({
+        module: 'Tata Kelola DPD',
+        action: 'Akses / Lihat Dokumen SK DPP',
+        targetId: dpd.id,
+        targetLabel: dpd.name,
+        details: {
+          nomor_sk: dpd.nomor_sk || '-',
+          storage_path: skFilePath,
+        },
+      })
     } catch (err) {
       toast.error(`Gagal membuka PDF SK: ${err instanceof Error ? err.message : 'Terjadi kesalahan'}`)
     } finally {
@@ -128,6 +139,17 @@ export default function OwnDpdCockpit({
     setAsetList(nextList)
     onUpdated({ ...liveDpd, aset_showroom: nextList })
     toast.success(successMsg)
+    void logAuditActivity({
+      module: 'Tata Kelola DPD',
+      action: 'Perbarui Data & Legalitas DPD',
+      targetId: dpd.id,
+      targetLabel: dpd.name,
+      details: {
+        bagian: 'Aset & Showroom',
+        keterangan: successMsg,
+        total_aset: nextList.length,
+      },
+    })
     return true
   }
 
@@ -145,6 +167,17 @@ export default function OwnDpdCockpit({
     setProgramList(nextList)
     onUpdated({ ...liveDpd, program_daerah: nextList })
     toast.success(successMsg)
+    void logAuditActivity({
+      module: 'Tata Kelola DPD',
+      action: 'Perbarui Data & Legalitas DPD',
+      targetId: dpd.id,
+      targetLabel: dpd.name,
+      details: {
+        bagian: 'Program Daerah',
+        keterangan: successMsg,
+        total_program: nextList.length,
+      },
+    })
     return true
   }
 
