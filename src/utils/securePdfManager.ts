@@ -14,6 +14,13 @@ export interface PdfProtectionResult {
   createdAtIso: string
 }
 
+export interface OfficialPdfFooterOptions {
+  fingerprint: string
+  exportTimestamp: string
+  marginX?: number
+  sourceText?: string
+}
+
 export interface ProtectedKtaPdfOptions {
   element: HTMLElement
   width: number
@@ -115,6 +122,70 @@ export async function applyPdfProtectionAndFingerprint(
   })
 
   return { fingerprint, createdAtIso }
+}
+
+/**
+ * Render footer resmi HIMKI simetris 2 baris di sisi kiri & 2 baris di sisi kanan
+ * (sejajar pada koordinat Y1 & Y2) pada seluruh halaman dokumen jsPDF.
+ * - Kiri Baris 1 (Y1): Sumber ekspor Portal Keanggotaan HIMKI (anggota.himki.id)
+ * - Kiri Baris 2 (Y2): ID Dokumen: HMK-DOC-<hash> (Hijau Tua HIMKI bold)
+ * - Kanan Baris 1 (Y1): Tanggal & waktu ekspor (DD/MM/YYYY HH:mm WIB)
+ * - Kanan Baris 2 (Y2): Nomor halaman (Halaman X dari Y, bold)
+ */
+export function applyOfficialSymmetricPdfFooter(
+  doc: jsPDF,
+  {
+    fingerprint,
+    exportTimestamp,
+    marginX = 12,
+    sourceText = 'Data diekspor secara resmi dari Portal Keanggotaan HIMKI (anggota.himki.id)',
+  }: OfficialPdfFooterOptions,
+): void {
+  const totalPages = doc.getNumberOfPages()
+  const pageW = doc.internal.pageSize.getWidth()
+  const pageH = doc.internal.pageSize.getHeight()
+  const contentW = pageW - marginX * 2
+  const rightX = marginX + contentW
+
+  const footerLineY = pageH - 16.0
+  const y1 = pageH - 11.4
+  const y2 = pageH - 7.2
+
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p)
+
+    // Garis pemisah footer tipis + aksen emas HIMKI
+    doc.setDrawColor(226, 232, 240)
+    doc.setLineWidth(0.28)
+    doc.line(marginX, footerLineY, rightX, footerLineY)
+    doc.setDrawColor(212, 163, 56)
+    doc.setLineWidth(0.45)
+    doc.line(marginX, footerLineY, marginX + 24, footerLineY)
+
+    // Baris 1 (Y1) — Kiri: teks sumber ekspor resmi (~8pt, abu-abu gelap)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.setTextColor(51, 65, 85)
+    doc.text(sourceText, marginX, y1)
+
+    // Baris 1 (Y1) — Kanan: tanggal & waktu ekspor WIB (~8pt, abu-abu sedang/gelap)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.setTextColor(71, 85, 105)
+    doc.text(exportTimestamp, rightX, y1, { align: 'right' })
+
+    // Baris 2 (Y2) — Kiri: ID Dokumen SHA-256 (~8pt, Hijau Tua HIMKI bold)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8)
+    doc.setTextColor(6, 78, 59)
+    doc.text(`ID Dokumen: ${fingerprint}`, marginX, y2)
+
+    // Baris 2 (Y2) — Kanan: Halaman X dari Y (~8pt, tebal)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8)
+    doc.setTextColor(30, 41, 59)
+    doc.text(`Halaman ${p} dari ${totalPages}`, rightX, y2, { align: 'right' })
+  }
 }
 
 /**

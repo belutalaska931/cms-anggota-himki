@@ -1,6 +1,7 @@
 import { normalizeInstagramHandle, normalizeYouthKategori } from '../types/youth'
 import type { YouthMember } from '../types/youth'
 import {
+  applyOfficialSymmetricPdfFooter,
   applyPdfProtectionAndFingerprint,
   createProtectedJsPdf,
   deliverGeneratedPdfBlob,
@@ -29,7 +30,7 @@ const PAGE_H = 297
 const MARGIN_X = 12
 const TABLE_W = PAGE_W - MARGIN_X * 2 // 186mm
 const TOP_MARGIN_CONT = 14
-const FOOTER_RESERVE = 16.5
+const FOOTER_RESERVE = 20.5
 const CONTENT_BOTTOM_Y = PAGE_H - FOOTER_RESERVE
 
 // Kolom Opsi A: Tabel Gabungan Nasional (total 186mm)
@@ -868,37 +869,13 @@ export async function exportYouthToPdf({
   }
 
   // =========================================================================
-  // 4. FOOTER BERSIH SATU BARIS DI SETIAP HALAMAN (TANPA BARIS KEDUA)
+  // 4. FOOTER SIMETRIS 2 BARIS KIRI & 2 BARIS KANAN DI SETIAP HALAMAN
   // =========================================================================
-  const totalPages = doc.getNumberOfPages()
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p)
-    const footerLineY = PAGE_H - 12.2
-    const footerRowY = PAGE_H - 7.8
-
-    // Garis pemisah footer tipis
-    doc.setDrawColor(...COLOR_BORDER)
-    doc.setLineWidth(0.28)
-    doc.line(MARGIN_X, footerLineY, MARGIN_X + TABLE_W, footerLineY)
-    doc.setDrawColor(...COLOR_GOLD)
-    doc.setLineWidth(0.45)
-    doc.line(MARGIN_X, footerLineY, MARGIN_X + 24, footerLineY)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(6.8)
-    doc.setTextColor(...COLOR_TEXT_MUTED)
-    doc.text(`anggota.himki.id  •  ${fingerprint}`, MARGIN_X, footerRowY)
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7.1)
-    doc.setTextColor(...COLOR_TEXT_MUTED)
-    doc.text(
-      `${exportTimestamp}  •  Halaman ${p} dari ${totalPages}`,
-      MARGIN_X + TABLE_W,
-      footerRowY,
-      { align: 'right' },
-    )
-  }
+  applyOfficialSymmetricPdfFooter(doc, {
+    fingerprint,
+    exportTimestamp,
+    marginX: MARGIN_X,
+  })
 
   // =========================================================================
   // 5. UNDUH FILE PDF MELALUI OBJECT BLOB URL DENGAN NAMA DINAMIS
