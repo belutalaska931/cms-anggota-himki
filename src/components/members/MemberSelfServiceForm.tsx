@@ -15,15 +15,19 @@ import {
   Plus,
   Save,
   Trash2,
+  Trophy,
   Users,
   X,
 } from 'lucide-react'
-import { CompanyLogo } from './MemberParts'
+import { CompanyLogo, IuranBadge, normalizeRiwayatPartisipasi } from './MemberParts'
 import { supabase } from '../../lib/supabase'
 import { compressLogoImage, compressProductPhoto, formatFileSize } from '../../lib/imageCompress'
 import type { CompressedLogoResult } from '../../lib/imageCompress'
-import { formatCompanyInput, formatNpwp, isValidWebUrl, normalizeUrl } from '../../lib/smartFormat'
+import { formatCompanyInput, formatNpwp, normalizeUrl } from '../../lib/smartFormat'
 import { useToast } from '../../context/ToastContext'
+import { formatCompanyName } from '../../lib/formatCompany'
+import { logAuditActivity } from '../../utils/auditLogger'
+import { sanitizeUserError } from '../../utils/security'
 import {
   BADAN_USAHA,
   BIDANG_FURNITURE_OPTIONS,
@@ -31,6 +35,7 @@ import {
   BIDANG_PENDUKUNG_OPTIONS,
   DOKUMEN_LEGALITAS_OPTIONS,
   NEGARA_EKSPOR_POPULER,
+  PROGRAM_PARTISIPASI_OPTIONS,
   SERTIFIKAT_OPTIONS,
   SKALA_USAHA,
   STATUS_BADAN_USAHA_OPTIONS,
@@ -44,6 +49,7 @@ import type {
   DokumenLegalitasJson,
   KebutuhanBahanBakuJson,
   ProdukDetailJson,
+  RiwayatPartisipasiItem,
   SkalaUsaha,
 } from '../../types/anggota'
 
@@ -56,7 +62,7 @@ const IMG_TYPES: Record<string, string> = {
   'image/webp': 'webp',
 }
 
-type TabKey = 'profil' | 'alamat' | 'pimpinan' | 'bidang' | 'dokumen'
+type TabKey = 'profil' | 'alamat' | 'pimpinan' | 'bidang' | 'dokumen' | 'organisasi'
 
 const TABS: { key: TabKey; label: string; short: string; icon: typeof Building2 }[] = [
   { key: 'profil', label: '1. Profil & Legalitas', short: 'Profil', icon: Building2 },
@@ -64,6 +70,7 @@ const TABS: { key: TabKey; label: string; short: string; icon: typeof Building2 
   { key: 'pimpinan', label: '3. Pimpinan & Pasar', short: 'Pimpinan', icon: Users },
   { key: 'bidang', label: '4. Bidang & Kapasitas', short: 'Bidang', icon: Factory },
   { key: 'dokumen', label: '5. Dokumen & Foto', short: 'Dokumen', icon: FileCheck2 },
+  { key: 'organisasi', label: '6. Program & Iuran', short: 'Program', icon: Trophy },
 ]
 
 interface EditableCoreForm {
@@ -85,60 +92,21 @@ interface EditableCoreForm {
   nama_pic: string
 }
 
-type Errors = Partial<Record<keyof EditableCoreForm | 'logo' | 'doc' | 'link_gdrive' | 'pabrik_website', string>>
-
-const URL_ERROR = 'Alamat tidak valid (contoh: namaperusahaan.com)'
+type Errors = Partial<Record<'logo' | 'doc', string>>
 
 const FIELD_TAB_MAP: Partial<Record<keyof Errors, TabKey>> = {
-  nama_perusahaan: 'profil',
-  badan_usaha: 'profil',
-  skala_usaha: 'profil',
-  tahun_berdiri: 'profil',
   logo: 'profil',
-  alamat_lengkap: 'alamat',
-  kota_kabupaten: 'alamat',
-  email_utama: 'alamat',
-  website_url: 'alamat',
-  katalog_url: 'alamat',
-  pabrik_website: 'alamat',
-  telepon_pic: 'pimpinan',
-  nama_pic: 'pimpinan',
   doc: 'dokumen',
-  link_gdrive: 'dokumen',
 }
 
-function validate(f: EditableCoreForm, linkGdrive: string, pabrikWebsite: string): Errors {
-  const e: Errors = {}
-  const req = (k: keyof EditableCoreForm, msg: string) => {
-    if (!f[k].trim()) e[k] = msg
+/** Peringatan ringan non-pemblokir untuk format nomor telepon (kosong atau "-" selalu diizinkan). */
+function getLoosePhoneHint(raw: string): string | null {
+  const v = raw.trim()
+  if (!v || v === '-') return null
+  if (!/^[0-9+\-\s()./]+$/.test(v)) {
+    return 'Catatan: disarankan hanya berisi angka (contoh: 0812-3456-7890), namun tetap dapat disimpan.'
   }
-  req('nama_perusahaan', 'Nama perusahaan wajib diisi')
-  req('badan_usaha', 'Pilih badan usaha')
-  req('skala_usaha', 'Pilih skala usaha')
-  req('alamat_lengkap', 'Alamat kantor wajib diisi')
-  req('kota_kabupaten', 'Kota/kabupaten wajib diisi')
-  req('nama_pic', 'Nama penanggung jawab/PIC wajib diisi')
-
-  if (f.tahun_berdiri.trim()) {
-    const yr = Number(f.tahun_berdiri)
-    if (!/^\d{4}$/.test(f.tahun_berdiri.trim()) || yr < 1900 || yr > 2100) {
-      e.tahun_berdiri = 'Masukkan tahun 4 digit yang valid'
-    }
-  }
-  if (!f.email_utama.trim()) e.email_utama = 'Email kantor wajib diisi'
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email_utama.trim())) {
-    e.email_utama = 'Format email tidak valid'
-  }
-  const digits = f.telepon_pic.replace(/\D/g, '')
-  if (!f.telepon_pic.trim()) e.telepon_pic = 'No. HP/Telp PIC wajib diisi'
-  else if (!/^[0-9+\-\s()]+$/.test(f.telepon_pic) || digits.length < 8 || digits.length > 15) {
-    e.telepon_pic = 'Nomor telepon tidak valid (8-15 digit)'
-  }
-  if (f.website_url.trim() && !isValidWebUrl(normalizeUrl(f.website_url))) e.website_url = URL_ERROR
-  if (f.katalog_url.trim() && !isValidWebUrl(normalizeUrl(f.katalog_url))) e.katalog_url = URL_ERROR
-  if (pabrikWebsite.trim() && !isValidWebUrl(normalizeUrl(pabrikWebsite))) e.pabrik_website = URL_ERROR
-  if (linkGdrive.trim() && !isValidWebUrl(normalizeUrl(linkGdrive))) e.link_gdrive = URL_ERROR
-  return e
+  return null
 }
 
 function Field({
@@ -308,8 +276,35 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
   const [logoInfo, setLogoInfo] = useState<CompressedLogoResult | null>(null)
   const [compressingLogo, setCompressingLogo] = useState(false)
 
+  // Tab 6: Program & Iuran (Iuran read-only dari pusat, partisipasi program dapat dilihat & ditambah anggota)
+  const initialOfficialProgramIds = new Set(
+    normalizeRiwayatPartisipasi(member.riwayat_partisipasi).map((i) => i.id),
+  )
+  const [riwayatPartisipasi, setRiwayatPartisipasi] = useState<RiwayatPartisipasiItem[]>(() =>
+    normalizeRiwayatPartisipasi(member.riwayat_partisipasi),
+  )
+  const [progKategori, setProgKategori] = useState<string>(PROGRAM_PARTISIPASI_OPTIONS[0])
+  const [progTahun, setProgTahun] = useState<string>(String(new Date().getFullYear()))
+  const [progKeterangan, setProgKeterangan] = useState<string>('')
+
   const [errors, setErrors] = useState<Errors>({})
   const [busy, setBusy] = useState(false)
+
+  const addPartisipasiProgram = () => {
+    const kat = progKategori.trim()
+    if (!kat) return
+    const yr = Number(progTahun.trim()) || new Date().getFullYear()
+    const nextItem: RiwayatPartisipasiItem = {
+      id: `member-${crypto.randomUUID()}`,
+      kategori: kat,
+      tahun: yr >= 1990 && yr <= 2100 ? yr : new Date().getFullYear(),
+      keterangan: progKeterangan.trim(),
+    }
+    setRiwayatPartisipasi((prev) =>
+      [nextItem, ...prev].sort((a, b) => b.tahun - a.tahun || a.kategori.localeCompare(b.kategori)),
+    )
+    setProgKeterangan('')
+  }
 
   const set = <K extends keyof EditableCoreForm>(k: K, v: EditableCoreForm[K]) => setF((p) => ({ ...p, [k]: v }))
   const bind = (k: keyof EditableCoreForm) => ({
@@ -470,30 +465,24 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
 
     const prepared: EditableCoreForm = {
       ...f,
-      nama_perusahaan: formatCompanyInput(f.nama_perusahaan, f.badan_usaha),
-      website_url: normalizeUrl(f.website_url),
-      katalog_url: normalizeUrl(f.katalog_url),
-      nomor_npwp: formatNpwp(f.nomor_npwp),
+      nama_perusahaan: f.nama_perusahaan.trim()
+        ? formatCompanyInput(f.nama_perusahaan, f.badan_usaha)
+        : f.nama_perusahaan,
+      website_url: f.website_url.trim() ? normalizeUrl(f.website_url) : '',
+      katalog_url: f.katalog_url.trim() ? normalizeUrl(f.katalog_url) : '',
+      nomor_npwp: f.nomor_npwp.trim() ? formatNpwp(f.nomor_npwp) : '',
     }
     setF(prepared)
 
-    const normGdrive = normalizeUrl(linkGdrive)
+    const normGdrive = linkGdrive.trim() ? normalizeUrl(linkGdrive) : ''
     setLinkGdrive(normGdrive)
-    const normPabrikWebsite = normalizeUrl(pabrik.website)
+    const normPabrikWebsite = pabrik.website.trim() ? normalizeUrl(pabrik.website) : ''
     if (normPabrikWebsite !== pabrik.website) {
       setPabrik((p) => ({ ...p, website: normPabrikWebsite }))
     }
 
-    const errs = validate(prepared, normGdrive, normPabrikWebsite)
-    setErrors(errs)
-    const errKeys = Object.keys(errs) as (keyof Errors)[]
-    if (errKeys.length > 0) {
-      const targetTab = FIELD_TAB_MAP[errKeys[0]]
-      if (targetTab) setActiveTab(targetTab)
-      toast.error('Periksa kembali kolom wajib yang ditandai merah.')
-      return
-    }
-
+    // Tidak ada validasi pemblokir pada input teks/telepon — semua field boleh kosong atau "-"
+    setErrors({})
     setBusy(true)
     const dpdId = member.dpd_id
     const uploaded: { bucket: string; path: string }[] = []
@@ -548,16 +537,23 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
       }
 
       // Payload khusus self-service: field administratif resmi (nomor_anggota, dpd_id, status_keanggotaan,
-      // status_iuran, tanggal_terbit_kta, berlaku_sampai) TIDAK ikut dikirim.
-      const selfServicePayload = {
-        nama_perusahaan: prepared.nama_perusahaan.trim(),
-        badan_usaha: prepared.badan_usaha as BadanUsaha,
-        skala_usaha: prepared.skala_usaha as SkalaUsaha,
-        alamat_lengkap: prepared.alamat_lengkap.trim(),
-        kota_kabupaten: prepared.kota_kabupaten.trim(),
-        email_utama: prepared.email_utama.trim(),
-        telepon_pic: prepared.telepon_pic.trim(),
-        nama_pic: prepared.nama_pic.trim(),
+      // status_iuran, tahun_iuran_terakhir, tanggal_terbit_kta, berlaku_sampai) TIDAK ikut dikirim.
+      const parsedYear =
+        /^\d{4}$/.test(prepared.tahun_berdiri.trim()) &&
+        Number(prepared.tahun_berdiri) >= 1900 &&
+        Number(prepared.tahun_berdiri) <= 2100
+          ? Number(prepared.tahun_berdiri)
+          : null
+
+      const baseSelfServicePayload = {
+        nama_perusahaan: prepared.nama_perusahaan.trim() || member.nama_perusahaan || '-',
+        badan_usaha: (prepared.badan_usaha || member.badan_usaha || 'Lainnya') as BadanUsaha,
+        skala_usaha: (prepared.skala_usaha || member.skala_usaha || 'UMKM') as SkalaUsaha,
+        alamat_lengkap: prepared.alamat_lengkap.trim() || '-',
+        kota_kabupaten: prepared.kota_kabupaten.trim() || '-',
+        email_utama: prepared.email_utama.trim() || '-',
+        telepon_pic: prepared.telepon_pic.trim() || '-',
+        nama_pic: prepared.nama_pic.trim() || '-',
         website_url: prepared.website_url || null,
         katalog_url: prepared.katalog_url || null,
         logo_url: logoUrl,
@@ -566,8 +562,8 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
         negara_tujuan_ekspor: isEkspor ? negaraTujuan : [],
         nilai_ekspor_usd: isEkspor ? nilaiEksporUsd : 0,
         status_badan_usaha: statusBadanUsaha,
-        tahun_berdiri: prepared.tahun_berdiri.trim() ? Number(prepared.tahun_berdiri) : null,
-        nomor_npwp: prepared.nomor_npwp || null,
+        tahun_berdiri: parsedYear,
+        nomor_npwp: prepared.nomor_npwp.trim() || null,
         alamat_npwp: prepared.alamat_npwp.trim() || null,
         fax_kantor: prepared.fax_kantor.trim() || null,
         alamat_pabrik: normPabrik,
@@ -591,13 +587,32 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
         foto_produk_urls: finalPhotoUrls,
       }
 
-      const { error } = await supabase
+      const selfServicePayload = {
+        ...baseSelfServicePayload,
+        riwayat_partisipasi: riwayatPartisipasi,
+      }
+
+      let { error } = await supabase
         .from('anggota')
         .update(selfServicePayload)
         .eq('id', member.id)
         .eq('user_id', userId)
 
-      if (error) throw new Error(error.message)
+      // Fallback aman bila kebijakan RLS/kolom tidak mengizinkan update riwayat_partisipasi oleh member
+      let savedPayload: Partial<Anggota> = selfServicePayload
+      if (error) {
+        const retry = await supabase
+          .from('anggota')
+          .update(baseSelfServicePayload)
+          .eq('id', member.id)
+          .eq('user_id', userId)
+        if (!retry.error) {
+          error = null
+          savedPayload = baseSelfServicePayload
+        }
+      }
+
+      if (error) throw new Error(sanitizeUserError(error, 'Gagal menyimpan perubahan profil.'))
 
       setLogoInfo(null)
       setLegalFile(null)
@@ -606,10 +621,22 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
       setNewPhotos([])
 
       toast.success('Profil perusahaan berhasil diperbarui.')
-      onSaved({ ...member, ...selfServicePayload })
+      void logAuditActivity({
+        module: 'Portal Mandiri Anggota',
+        action: 'Perbarui Profil Perusahaan',
+        targetId: member.id,
+        targetLabel: `${formatCompanyName(baseSelfServicePayload.nama_perusahaan, baseSelfServicePayload.badan_usaha)} (${member.nomor_anggota})`,
+        details: {
+          nomor_anggota: member.nomor_anggota,
+          skala_usaha: baseSelfServicePayload.skala_usaha,
+          is_ekspor: baseSelfServicePayload.is_ekspor,
+          sumber: 'Portal Mandiri Anggota',
+        },
+      })
+      onSaved({ ...member, ...savedPayload })
     } catch (err) {
       for (const u of uploaded) await supabase.storage.from(u.bucket).remove([u.path])
-      toast.error(err instanceof Error ? err.message : 'Gagal menyimpan perubahan profil.')
+      toast.error(sanitizeUserError(err, 'Gagal menyimpan perubahan profil.'))
     } finally {
       setBusy(false)
     }
@@ -626,7 +653,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
             Pembaruan Profil Perusahaan (Formulir Resmi 18 Butir HIMKI)
           </h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Lengkapi 5 tab di bawah ini untuk meningkatkan skor kelengkapan data perusahaan Anda. Field bertanda gembok dikelola oleh Sekretariat DPP/DPD.
+            Lengkapi 6 tab di bawah ini secara bertahap untuk meningkatkan skor kelengkapan data perusahaan Anda. Field bertanda gembok dikelola oleh Sekretariat DPP/DPD.
           </p>
         </div>
         <button
@@ -640,7 +667,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
         </button>
       </div>
 
-      {/* 5-Tab Navigation Bar */}
+      {/* 6-Tab Navigation Bar */}
       <div className="mb-5 flex gap-1.5 overflow-x-auto border-b border-slate-200 pb-3 dark:border-[#1F3834]">
         {TABS.map((t) => {
           const Icon = t.icon
@@ -653,7 +680,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
               onClick={() => setActiveTab(t.key)}
               className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                 active
-                  ? 'bg-[#0D6E62] text-white shadow-sm dark:bg-[#D4A338] dark:text-[#08473F]'
+                  ? 'tab-accent-active shadow-sm'
                   : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-300 dark:hover:bg-[#1F3834]'
               }`}
             >
@@ -712,7 +739,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
               />
             </Field>
 
-            <Field label="1. Nama Perusahaan *" error={errors.nama_perusahaan}>
+            <Field label="1. Nama Perusahaan">
               <input
                 className="input-base"
                 placeholder="PT. KOLONI TIMUR"
@@ -720,7 +747,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
                 onBlur={() => set('nama_perusahaan', formatCompanyInput(f.nama_perusahaan, f.badan_usaha))}
               />
             </Field>
-            <Field label="Badan Usaha *" error={errors.badan_usaha}>
+            <Field label="Badan Usaha">
               <select
                 className="input-base"
                 value={f.badan_usaha}
@@ -767,7 +794,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
               </div>
             </Field>
 
-            <Field label="3. Tahun Berdiri (4 digit)" error={errors.tahun_berdiri}>
+            <Field label="3. Tahun Berdiri (4 digit)">
               <input
                 type="text"
                 inputMode="numeric"
@@ -778,7 +805,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
                 onChange={(e) => set('tahun_berdiri', e.target.value.replace(/\D/g, '').slice(0, 4))}
               />
             </Field>
-            <Field label="Skala Usaha *" error={errors.skala_usaha}>
+            <Field label="Skala Usaha">
               <select className="input-base" {...bind('skala_usaha')}>
                 <option value="">Pilih…</option>
                 {SKALA_USAHA.map((v) => (
@@ -830,16 +857,16 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
           <div className="space-y-4">
             <SectionCard title="4A. Office (Kantor Utama)">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Alamat Kantor *" error={errors.alamat_lengkap} full>
+                <Field label="Alamat Kantor" full>
                   <textarea rows={2} className="input-base" {...bind('alamat_lengkap')} />
                 </Field>
-                <Field label="Kota / Kabupaten *" error={errors.kota_kabupaten}>
+                <Field label="Kota / Kabupaten">
                   <input className="input-base" placeholder="contoh: Kabupaten Jepara" {...bind('kota_kabupaten')} />
                 </Field>
-                <Field label="Email Kantor *" error={errors.email_utama}>
+                <Field label="Email Kantor">
                   <input type="email" className="input-base" placeholder="info@perusahaan.co.id" {...bind('email_utama')} />
                 </Field>
-                <Field label="Website Perusahaan" error={errors.website_url}>
+                <Field label="Website Perusahaan">
                   <input
                     className="input-base"
                     placeholder="https://www.perusahaan.com"
@@ -847,7 +874,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
                     onBlur={() => set('website_url', normalizeUrl(f.website_url))}
                   />
                 </Field>
-                <Field label="Link Katalog Produk / E-Catalogue" error={errors.katalog_url}>
+                <Field label="Link Katalog Produk / E-Catalogue">
                   <input
                     className="input-base"
                     placeholder="Tautan PDF Katalog / Google Drive / halaman katalog"
@@ -855,8 +882,13 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
                     onBlur={() => set('katalog_url', normalizeUrl(f.katalog_url))}
                   />
                 </Field>
-                <Field label="Telp / HP Kantor / PIC *" error={errors.telepon_pic}>
-                  <input type="tel" className="input-base" placeholder="0812-3456-7890" {...bind('telepon_pic')} />
+                <Field label="Telp / HP Kantor / PIC">
+                  <input type="tel" className="input-base" placeholder="0812-3456-7890 (atau -)" {...bind('telepon_pic')} />
+                  {getLoosePhoneHint(f.telepon_pic) && (
+                    <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-300">
+                      {getLoosePhoneHint(f.telepon_pic)}
+                    </p>
+                  )}
                 </Field>
                 <Field label="Fax Kantor">
                   <input className="input-base" placeholder="(0291) 591xxx" {...bind('fax_kantor')} />
@@ -901,7 +933,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
                     onChange={(e) => setPabrik((p) => ({ ...p, email: e.target.value }))}
                   />
                 </Field>
-                <Field label="Website Pabrik" error={errors.pabrik_website}>
+                <Field label="Website Pabrik">
                   <input
                     className="input-base"
                     value={pabrik.website}
@@ -981,7 +1013,12 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
                   <input className="input-base" placeholder="Nama lengkap pemilik" {...bind('nama_owner')} />
                 </Field>
                 <Field label="No. HP Owner">
-                  <input type="tel" className="input-base" placeholder="0812-xxxx-xxxx" {...bind('no_hp_owner')} />
+                  <input type="tel" className="input-base" placeholder="0812-xxxx-xxxx (atau -)" {...bind('no_hp_owner')} />
+                  {getLoosePhoneHint(f.no_hp_owner) && (
+                    <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-300">
+                      {getLoosePhoneHint(f.no_hp_owner)}
+                    </p>
+                  )}
                 </Field>
                 <div className="flex justify-end sm:col-span-2">
                   <button
@@ -998,11 +1035,16 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
                     <Copy className="h-3 w-3" /> Samakan dengan Pemilik/Owner
                   </button>
                 </div>
-                <Field label="8. Penanggung Jawab / PIC *" error={errors.nama_pic}>
+                <Field label="8. Penanggung Jawab / PIC">
                   <input className="input-base" placeholder="Nama pimpinan / PIC" {...bind('nama_pic')} />
                 </Field>
-                <Field label="No. HP PIC *" error={errors.telepon_pic}>
-                  <input type="tel" className="input-base" placeholder="0812-3456-7890" {...bind('telepon_pic')} />
+                <Field label="No. HP PIC">
+                  <input type="tel" className="input-base" placeholder="0812-3456-7890 (atau -)" {...bind('telepon_pic')} />
+                  {getLoosePhoneHint(f.telepon_pic) && (
+                    <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-300">
+                      {getLoosePhoneHint(f.telepon_pic)}
+                    </p>
+                  )}
                 </Field>
               </div>
             </SectionCard>
@@ -1408,7 +1450,7 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
               </div>
 
               <div className="grid gap-3 pt-2 sm:grid-cols-2">
-                <Field label="Tautan Folder Google Drive Berkas (opsional)" error={errors.link_gdrive}>
+                <Field label="Tautan Folder Google Drive Berkas (opsional)">
                   <input
                     className="input-base"
                     placeholder="drive.google.com/drive/folders/..."
@@ -1567,6 +1609,159 @@ export default function MemberSelfServiceForm({ member, dpdName, userId, onSaved
                   </label>
                 )}
               </div>
+            </SectionCard>
+          </div>
+        )}
+
+        {/* ==================== TAB 6: PROGRAM & IURAN HIMKI ==================== */}
+        {activeTab === 'organisasi' && (
+          <div className="space-y-4">
+            <SectionCard
+              title="Status Iuran Tahunan Anggota (Resmi Sekretariat)"
+              action={
+                <IuranBadge
+                  status={member.status_iuran}
+                  tahun={member.tahun_iuran_terakhir}
+                />
+              }
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Status Iuran Tahunan" locked>
+                  <input
+                    className="input-base cursor-not-allowed bg-slate-100 opacity-80 dark:bg-[#0D1917]/60"
+                    value={member.status_iuran ?? 'Belum Terdata'}
+                    disabled
+                    readOnly
+                  />
+                </Field>
+                <Field label="Tahun Iuran Terakhir" locked>
+                  <input
+                    className="input-base cursor-not-allowed bg-slate-100 font-mono opacity-80 dark:bg-[#0D1917]/60"
+                    value={member.tahun_iuran_terakhir ? String(member.tahun_iuran_terakhir) : '-'}
+                    disabled
+                    readOnly
+                  />
+                </Field>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Status pembayaran iuran diverifikasi oleh Sekretariat DPD / DPP HIMKI. Hubungi sekretariat jika terdapat pembaruan bukti pembayaran iuran tahunan.
+              </p>
+            </SectionCard>
+
+            <SectionCard title="Riwayat & Catatan Partisipasi Program Nasional HIMKI">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Catat Partisipasi Pameran / Pelatihan / Program yang Diikuti
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {PROGRAM_PARTISIPASI_OPTIONS.map((opt) => {
+                    const selected = progKategori === opt
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setProgKategori(opt)}
+                        className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                          selected
+                            ? 'tab-accent-active border-transparent'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-300'
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-12">
+                <div className="sm:col-span-3">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Tahun
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    className="input-base py-2 text-xs"
+                    placeholder="2026"
+                    value={progTahun}
+                    onChange={(e) => setProgTahun(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  />
+                </div>
+                <div className="sm:col-span-6">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Keterangan / Peran (opsional)
+                  </label>
+                  <input
+                    type="text"
+                    className="input-base py-2 text-xs"
+                    placeholder="misal: Exhibitor Hall 9, Peserta HIMKI Academy, Delegasi Misi Dagang"
+                    value={progKeterangan}
+                    onChange={(e) => setProgKeterangan(e.target.value)}
+                    onKeyDown={handleKeyDownAdd(addPartisipasiProgram)}
+                  />
+                </div>
+                <div className="flex items-end sm:col-span-3">
+                  <button
+                    type="button"
+                    onClick={addPartisipasiProgram}
+                    className="btn-primary w-full py-2 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Tambah Log
+                  </button>
+                </div>
+              </div>
+
+              {riwayatPartisipasi.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-xs text-slate-500 dark:border-[#1F3834] dark:bg-[#132421]/60 dark:text-slate-400">
+                  Belum ada catatan partisipasi pameran, pelatihan, atau program HIMKI.
+                </div>
+              ) : (
+                <div className="space-y-2 pt-1">
+                  {riwayatPartisipasi.map((item) => {
+                    const isOfficialLocked = initialOfficialProgramIds.has(item.id)
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs dark:border-[#1F3834] dark:bg-[#132421]"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="badge-accent rounded-full px-2.5 py-0.5 font-semibold">
+                            {item.kategori}
+                          </span>
+                          <span className="rounded bg-[#D4A338]/20 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#7E5918] dark:text-[#EED48E]">
+                            {item.tahun}
+                          </span>
+                          {item.keterangan && (
+                            <span className="text-slate-600 dark:text-slate-300">· {item.keterangan}</span>
+                          )}
+                          {isOfficialLocked && (
+                            <span
+                              title="Catatan resmi yang sudah tersimpan dari Sekretariat / sebelumnya"
+                              className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                            >
+                              <Lock className="h-2.5 w-2.5" /> Tercatat
+                            </span>
+                          )}
+                        </div>
+                        {!isOfficialLocked && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRiwayatPartisipasi((prev) => prev.filter((p) => p.id !== item.id))
+                            }
+                            aria-label="Hapus catatan partisipasi"
+                            className="rounded p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </SectionCard>
           </div>
         )}

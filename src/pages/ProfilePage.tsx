@@ -29,6 +29,8 @@ import { ACCENT_THEMES, useTheme } from '../context/ThemeContext'
 import type { ThemeMode } from '../context/ThemeContext'
 import { useToast } from '../context/ToastContext'
 import { ROLE_LABELS } from '../types'
+import { logAuditActivity } from '../utils/auditLogger'
+import { sanitizeUserError } from '../utils/security'
 
 const AVATAR_TYPES: Record<string, string> = {
   'image/png': 'png',
@@ -249,10 +251,21 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
     const { error } = await supabase.auth.updateUser({ password })
     setSavingPw(false)
     if (error) {
-      setPwMsg({ type: 'err', text: error.message })
-      toast.error(`Gagal mengubah password: ${error.message}`)
+      const safeMsg = sanitizeUserError(error, 'Gagal mengubah password. Silakan coba lagi.')
+      setPwMsg({ type: 'err', text: safeMsg })
+      toast.error(safeMsg)
       return
     }
+    void logAuditActivity({
+      module: profile?.role === 'member' ? 'Portal Mandiri Anggota' : 'Manajemen User',
+      action: 'Ubah Password Akun',
+      targetId: user?.id,
+      targetLabel: `${profile?.full_name ?? 'User'} (${user?.email ?? '-'})`,
+      details: {
+        role: profile?.role ?? null,
+        sumber: profile?.role === 'member' ? 'Portal Mandiri Anggota' : 'Halaman Profil & Pengaturan',
+      },
+    })
     setPassword('')
     setConfirm('')
     setPwMsg({ type: 'ok', text: 'Password berhasil diperbarui.' })
@@ -431,7 +444,7 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   className="input-base"
-                  placeholder="Nama lengkap pengurus"
+                  placeholder="Nama lengkap Anda"
                 />
               </div>
 
@@ -446,7 +459,9 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
                 <div className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">Peran &amp; Wilayah</div>
                 <div className="rounded-lg border border-slate-200 bg-[#F7F8F6] px-3 py-2.5 text-sm font-medium text-slate-700 dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-300">
                   {roleText}
-                  {profile?.role === 'admin_dpd' && profile.dpd?.name ? ` · ${profile.dpd.name}` : ''}
+                  {(profile?.role === 'admin_dpd' || profile?.role === 'member') && profile.dpd?.name
+                    ? ` · ${profile.dpd.name}`
+                    : ''}
                 </div>
               </div>
             </div>

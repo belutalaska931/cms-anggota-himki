@@ -8,10 +8,17 @@ import type { Anggota } from '../types/anggota'
 import type { TiketAnggotaRef, TiketAspirasi, TiketDpdRef } from '../types/helpdesk'
 import type { YouthMember } from '../types/youth'
 
-const CACHE_PREFIX = 'himki_data_cache_v1:'
+const CACHE_PREFIX = 'himki_data_cache_v2:'
+const LEGACY_CACHE_PREFIX = 'himki_data_cache_v1:'
 const TIKET_CACHE_PREFIX = 'himki_tiket_cache_v1:'
 const YOUTH_CACHE_PREFIX = 'himki_youth_cache_v1:'
+const MEMBER_PORTAL_CACHE_PREFIX = 'himki_member_portal_cache_v1:'
 const CACHE_TTL_MS = 5 * 60 * 1000 // 5 menit
+
+const MEMBER_PORTAL_COL_TIERS: readonly string[] = [
+  'id, user_id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, alamat_lengkap, kota_kabupaten, email_utama, telepon_pic, nama_pic, website_url, katalog_url, status_keanggotaan, logo_url, dokumen_legalitas_url, tanggal_terbit_kta, berlaku_sampai, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, created_at, status_badan_usaha, tahun_berdiri, nomor_npwp, alamat_npwp, fax_kantor, alamat_pabrik, alamat_showroom, nama_owner, no_hp_owner, omset_tahunan_idr, pasar_dalam_negeri_persen, pasar_luar_negeri_persen, bidang_usaha, produk_detail, merek_produk, kategori_produk, kebutuhan_bahan_baku, kapasitas_pcs_bulan, kapasitas_container_bulan, tenaga_kerja_tetap, tenaga_kerja_tidak_tetap, dokumen_legalitas, sertifikat_dimiliki, foto_produk_urls, status_iuran, tahun_iuran_terakhir, riwayat_partisipasi, dpd:dpd_id ( id, name )',
+  'id, user_id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, alamat_lengkap, kota_kabupaten, email_utama, telepon_pic, nama_pic, website_url, katalog_url, status_keanggotaan, logo_url, dokumen_legalitas_url, tanggal_terbit_kta, berlaku_sampai, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, created_at, dpd:dpd_id ( id, name )',
+]
 
 const YOUTH_COL_TIERS = [
   'id, nama_lengkap, dpd_id, nama_usaha, kategori_peran, no_whatsapp, instagram, keterangan, created_at, updated_at',
@@ -30,16 +37,16 @@ const DPD_GOV_COL_TIERS = [
 const TIKET_LIST_COLS =
   'id, kode_tiket, anggota_id, dpd_id, user_id, kategori, prioritas, judul, kronologi, lampiran_url, status, tanggapan_dpd, tanggapan_dpp, created_at, updated_at, anggota:anggota_id ( id, nama_perusahaan, badan_usaha, nomor_anggota ), dpd:dpd_id ( id, name )'
 
-const ANGGOTA_COL_TIERS = [
-  // Tier 0 (lengkap untuk Dashboard + Members + Governance)
-  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, created_at, updated_at, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, tahun_berdiri, nomor_npwp, nama_owner, kategori_produk, bidang_usaha, kapasitas_container_bulan, tenaga_kerja_tetap, sertifikat_dimiliki, status_iuran, tahun_iuran_terakhir, riwayat_partisipasi',
+const ANGGOTA_COL_TIERS: readonly string[] = [
+  // Tier 0 (lengkap untuk Dashboard + Members + Governance + Status Akun Mandiri user_id)
+  'id, user_id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, created_at, updated_at, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, tahun_berdiri, nomor_npwp, nama_owner, kategori_produk, bidang_usaha, kapasitas_container_bulan, tenaga_kerja_tetap, sertifikat_dimiliki, status_iuran, tahun_iuran_terakhir, riwayat_partisipasi',
   // Tier 1 (bila kolom updated_at belum tersedia di DB)
-  'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, created_at, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, tahun_berdiri, nomor_npwp, nama_owner, kategori_produk, bidang_usaha, kapasitas_container_bulan, tenaga_kerja_tetap, sertifikat_dimiliki, status_iuran, tahun_iuran_terakhir, riwayat_partisipasi',
-  // Tier 2 (bila kolom iuran/partisipasi Fase 1 belum tersedia)
+  'id, user_id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, created_at, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, tahun_berdiri, nomor_npwp, nama_owner, kategori_produk, bidang_usaha, kapasitas_container_bulan, tenaga_kerja_tetap, sertifikat_dimiliki, status_iuran, tahun_iuran_terakhir, riwayat_partisipasi',
+  // Tier 2 (bila kolom user_id / iuran / partisipasi belum tersedia)
   'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, created_at, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, tahun_berdiri, nomor_npwp, nama_owner, kategori_produk, bidang_usaha, kapasitas_container_bulan, tenaga_kerja_tetap, sertifikat_dimiliki',
   // Tier 3 (fallback paling dasar)
   'id, nomor_anggota, nama_perusahaan, dpd_id, badan_usaha, skala_usaha, status_keanggotaan, kota_kabupaten, alamat_lengkap, nama_pic, telepon_pic, email_utama, website_url, katalog_url, logo_url, created_at',
-] as const
+]
 
 interface CachedPayload {
   anggotaList: Anggota[]
@@ -57,6 +64,12 @@ interface CachedTiketPayload {
 interface CachedYouthPayload {
   youthList: YouthMember[]
   youthSchemaPending: boolean
+  fetchedAt: number
+}
+
+interface CachedMemberPortalPayload {
+  member: Anggota | null
+  dpdName: string
   fetchedAt: number
 }
 
@@ -91,6 +104,15 @@ interface DataCacheContextValue {
   invalidateYouth: () => Promise<void>
   upsertCachedYouth: (item: YouthMember) => void
   removeCachedYouth: (id: string) => void
+  // Member Portal Self-Service Cache
+  myMember: Anggota | null
+  myDpdName: string
+  myMemberLoading: boolean
+  myMemberHasData: boolean
+  myMemberError: string | null
+  ensureMyMemberFresh: () => void
+  invalidateMyMember: () => Promise<void>
+  updateCachedMyMember: (updated: Anggota) => void
 }
 
 const DataCacheContext = createContext<DataCacheContextValue | undefined>(undefined)
@@ -103,8 +125,10 @@ export function clearAllDataCaches(): void {
       if (
         k &&
         (k.startsWith(CACHE_PREFIX) ||
+          k.startsWith(LEGACY_CACHE_PREFIX) ||
           k.startsWith(TIKET_CACHE_PREFIX) ||
-          k.startsWith(YOUTH_CACHE_PREFIX))
+          k.startsWith(YOUTH_CACHE_PREFIX) ||
+          k.startsWith(MEMBER_PORTAL_CACHE_PREFIX))
       ) {
         keysToDelete.push(k)
       }
@@ -191,6 +215,74 @@ function writeYouthCache(key: string, payload: CachedYouthPayload): void {
     sessionStorage.setItem(key, JSON.stringify(payload))
   } catch {
     /* Abaikan bila melebihi kuota sessionStorage */
+  }
+}
+
+function readMemberPortalCache(key: string): CachedMemberPortalPayload | null {
+  try {
+    const raw = sessionStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<CachedMemberPortalPayload>
+    if (typeof parsed.fetchedAt !== 'number') return null
+    return {
+      member: (parsed.member ?? null) as Anggota | null,
+      dpdName: typeof parsed.dpdName === 'string' ? parsed.dpdName : 'DPD HIMKI',
+      fetchedAt: parsed.fetchedAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+function writeMemberPortalCache(key: string, payload: CachedMemberPortalPayload): void {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(payload))
+  } catch {
+    /* Abaikan bila melebihi kuota sessionStorage */
+  }
+}
+
+async function fetchMyMemberCompany(
+  userId: string,
+  fallbackDpdName?: string | null,
+): Promise<{ member: Anggota | null; dpdName: string; errorMsg: string | null }> {
+  let lastRes: { data: unknown; error: { code?: string; message: string } | null } = {
+    data: null,
+    error: null,
+  }
+
+  for (const cols of MEMBER_PORTAL_COL_TIERS) {
+    const res = await supabase
+      .from('anggota')
+      .select(cols)
+      .eq('user_id', userId)
+      .single()
+    lastRes = res
+    if (!res.error && res.data) break
+    if (res.error?.code === 'PGRST116') break
+  }
+
+  if (lastRes.error || !lastRes.data) {
+    return {
+      member: null,
+      dpdName: fallbackDpdName ?? 'DPD HIMKI',
+      errorMsg:
+        lastRes.error?.code === 'PGRST116'
+          ? 'Akun Anda belum terhubung ke data perusahaan HIMKI manapun. Hubungi Sekretariat DPD/DPP HIMKI.'
+          : lastRes.error?.message ?? 'Data perusahaan tidak ditemukan.',
+    }
+  }
+
+  const raw = lastRes.data as unknown as Anggota & {
+    dpd?: { id: string; name?: string; nama_dpd?: string } | { id: string; name?: string; nama_dpd?: string }[] | null
+  }
+  const dpdObj = Array.isArray(raw.dpd) ? (raw.dpd[0] ?? null) : raw.dpd
+  const resolvedDpdName = dpdObj?.name ?? dpdObj?.nama_dpd ?? fallbackDpdName ?? 'DPD HIMKI'
+
+  return {
+    member: { ...raw, dpd: dpdObj ? { id: dpdObj.id, name: resolvedDpdName } : null },
+    dpdName: resolvedDpdName,
+    errorMsg: null,
   }
 }
 
@@ -352,6 +444,11 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
     return `${YOUTH_CACHE_PREFIX}${user.id}:${profile.role}:${profile.dpd_id ?? 'all'}`
   }, [user, profile, isStaff])
 
+  const memberScopeKey = useMemo(() => {
+    if (!user || !profile || profile.role !== 'member') return null
+    return `${MEMBER_PORTAL_CACHE_PREFIX}${user.id}`
+  }, [user, profile])
+
   // State Anggota & DPD
   const [anggotaList, setAnggotaList] = useState<Anggota[]>([])
   const [dpdList, setDpdList] = useState<DpdGovernance[]>([])
@@ -403,6 +500,23 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
 
   youthHasDataRef.current = youthHasData
   youthFetchedRef.current = youthFetchedAt
+
+  // State Portal Mandiri Anggota
+  const [myMember, setMyMember] = useState<Anggota | null>(null)
+  const [myDpdName, setMyDpdName] = useState<string>('DPD HIMKI')
+  const [myMemberHasData, setMyMemberHasData] = useState(false)
+  const [myMemberLoading, setMyMemberLoading] = useState(false)
+  const [myMemberError, setMyMemberError] = useState<string | null>(null)
+  const [myMemberFetchedAt, setMyMemberFetchedAt] = useState<number | null>(null)
+
+  const myMemberInFlightRef = useRef<Promise<void> | null>(null)
+  const myMemberActiveScopeRef = useRef<string | null>(null)
+  const myMemberHasDataRef = useRef(false)
+  const myMemberFetchedRef = useRef<number | null>(null)
+  const revalidatedMemberOnLoadRef = useRef<string | null>(null)
+
+  myMemberHasDataRef.current = myMemberHasData
+  myMemberFetchedRef.current = myMemberFetchedAt
 
   const runFetch = useCallback(
     async (targetKey: string, silent: boolean) => {
@@ -575,6 +689,52 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
     [isAdminDpd, lockedDpdId, toast],
   )
 
+  const runMyMemberFetch = useCallback(
+    async (targetKey: string, silent: boolean) => {
+      if (!user) return
+      if (myMemberInFlightRef.current && myMemberActiveScopeRef.current === targetKey) {
+        return myMemberInFlightRef.current
+      }
+
+      myMemberActiveScopeRef.current = targetKey
+      if (!silent || !myMemberHasDataRef.current) setMyMemberLoading(true)
+
+      const promise = (async () => {
+        try {
+          const res = await fetchMyMemberCompany(user.id, profile?.dpd?.name)
+          if (myMemberActiveScopeRef.current !== targetKey) return
+          const now = Date.now()
+          setMyMember(res.member)
+          setMyDpdName(res.dpdName)
+          setMyMemberError(res.errorMsg)
+          setMyMemberHasData(true)
+          setMyMemberFetchedAt(now)
+          if (res.member) {
+            writeMemberPortalCache(targetKey, {
+              member: res.member,
+              dpdName: res.dpdName,
+              fetchedAt: now,
+            })
+          }
+        } catch (err) {
+          if (myMemberActiveScopeRef.current !== targetKey) return
+          if (!silent || !myMemberHasDataRef.current) {
+            setMyMemberError(err instanceof Error ? err.message : 'Gagal memuat data perusahaan.')
+          }
+        } finally {
+          if (myMemberActiveScopeRef.current === targetKey) {
+            setMyMemberLoading(false)
+            myMemberInFlightRef.current = null
+          }
+        }
+      })()
+
+      myMemberInFlightRef.current = promise
+      return promise
+    },
+    [user, profile?.dpd?.name],
+  )
+
   // Hidrasi instan Anggota & DPD dari sessionStorage
   useEffect(() => {
     if (!scopeKey) {
@@ -696,6 +856,46 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
       setYouthFetchedAt(null)
     }
   }, [youthScopeKey, runYouthFetch])
+
+  // Hidrasi instan Portal Mandiri Anggota dari sessionStorage (0ms saat pindah menu + revalidate F5)
+  useEffect(() => {
+    if (!memberScopeKey) {
+      myMemberActiveScopeRef.current = null
+      myMemberInFlightRef.current = null
+      setMyMember(null)
+      setMyDpdName('DPD HIMKI')
+      setMyMemberHasData(false)
+      setMyMemberLoading(false)
+      setMyMemberError(null)
+      setMyMemberFetchedAt(null)
+      return
+    }
+
+    const cached = readMemberPortalCache(memberScopeKey)
+    if (cached && cached.member) {
+      myMemberActiveScopeRef.current = memberScopeKey
+      setMyMember(cached.member)
+      setMyDpdName(cached.dpdName)
+      setMyMemberError(null)
+      setMyMemberHasData(true)
+      setMyMemberFetchedAt(cached.fetchedAt)
+      setMyMemberLoading(false)
+
+      if (
+        revalidatedMemberOnLoadRef.current !== memberScopeKey ||
+        Date.now() - cached.fetchedAt > CACHE_TTL_MS
+      ) {
+        revalidatedMemberOnLoadRef.current = memberScopeKey
+        void runMyMemberFetch(memberScopeKey, true)
+      }
+    } else {
+      revalidatedMemberOnLoadRef.current = memberScopeKey
+      setMyMember(null)
+      setMyMemberHasData(false)
+      setMyMemberFetchedAt(null)
+      void runMyMemberFetch(memberScopeKey, false)
+    }
+  }, [memberScopeKey, runMyMemberFetch])
 
   const ensureFresh = useCallback(() => {
     if (!scopeKey) return
@@ -839,6 +1039,41 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
     [youthScopeKey, youthSchemaPending],
   )
 
+  const ensureMyMemberFresh = useCallback(() => {
+    if (!memberScopeKey) return
+    if (!myMemberHasDataRef.current) {
+      void runMyMemberFetch(memberScopeKey, false)
+      return
+    }
+    const fetchedAt = myMemberFetchedRef.current ?? 0
+    if (Date.now() - fetchedAt > CACHE_TTL_MS) {
+      void runMyMemberFetch(memberScopeKey, true)
+    }
+  }, [memberScopeKey, runMyMemberFetch])
+
+  const invalidateMyMember = useCallback(async () => {
+    if (!memberScopeKey) return
+    await runMyMemberFetch(memberScopeKey, myMemberHasDataRef.current)
+  }, [memberScopeKey, runMyMemberFetch])
+
+  const updateCachedMyMember = useCallback(
+    (updated: Anggota) => {
+      const now = Date.now()
+      setMyMember(updated)
+      setMyMemberHasData(true)
+      setMyMemberError(null)
+      setMyMemberFetchedAt(now)
+      if (memberScopeKey) {
+        writeMemberPortalCache(memberScopeKey, {
+          member: updated,
+          dpdName: myDpdName,
+          fetchedAt: now,
+        })
+      }
+    },
+    [memberScopeKey, myDpdName],
+  )
+
   const value = useMemo<DataCacheContextValue>(
     () => ({
       anggotaList,
@@ -869,6 +1104,14 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
       invalidateYouth,
       upsertCachedYouth,
       removeCachedYouth,
+      myMember,
+      myDpdName,
+      myMemberLoading,
+      myMemberHasData,
+      myMemberError,
+      ensureMyMemberFresh,
+      invalidateMyMember,
+      updateCachedMyMember,
     }),
     [
       anggotaList,
@@ -899,6 +1142,14 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
       invalidateYouth,
       upsertCachedYouth,
       removeCachedYouth,
+      myMember,
+      myDpdName,
+      myMemberLoading,
+      myMemberHasData,
+      myMemberError,
+      ensureMyMemberFresh,
+      invalidateMyMember,
+      updateCachedMyMember,
     ],
   )
 

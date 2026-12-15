@@ -20,6 +20,41 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
+const PROFILE_CACHE_PREFIX = 'himki_profile_cache_v1:'
+
+function readCachedProfile(userId: string): Profile | null {
+  try {
+    const raw = sessionStorage.getItem(`${PROFILE_CACHE_PREFIX}${userId}`)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Profile
+    return parsed && parsed.id === userId ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function writeCachedProfile(userId: string, prof: Profile | null): void {
+  try {
+    if (prof) sessionStorage.setItem(`${PROFILE_CACHE_PREFIX}${userId}`, JSON.stringify(prof))
+    else sessionStorage.removeItem(`${PROFILE_CACHE_PREFIX}${userId}`)
+  } catch {
+    /* Abaikan bila storage diblokir */
+  }
+}
+
+function clearProfileCaches(): void {
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i)
+      if (k && k.startsWith(PROFILE_CACHE_PREFIX)) keys.push(k)
+    }
+    for (const k of keys) sessionStorage.removeItem(k)
+  } catch {
+    /* Abaikan */
+  }
+}
+
 async function fetchProfile(userId: string): Promise<{ profile: Profile | null; error: string | null }> {
   const full = await supabase
     .from('profiles')
@@ -65,9 +100,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfileError(null)
       return
     }
+    const cached = readCachedProfile(s.user.id)
+    if (cached) {
+      setProfile(cached)
+      setProfileError(null)
+      setAuditActorCache({
+        userId: s.user.id,
+        email: s.user.email ?? cached.email ?? null,
+        fullName: cached.full_name,
+        role: cached.role,
+      })
+    }
     const res = await fetchProfile(s.user.id)
     setProfile(res.profile)
     setProfileError(res.error)
+    writeCachedProfile(s.user.id, res.profile)
     setAuditActorCache(
       res.profile
         ? {
@@ -125,6 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     setAuditActorCache(null)
+    clearProfileCaches()
     clearAllDataCaches()
     await supabase.auth.signOut()
     setSession(null)
@@ -132,7 +180,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const updateLocalProfile = useCallback((patch: Partial<Profile>) => {
-    setProfile((prev) => (prev ? { ...prev, ...patch } : prev))
+    setProfile((prev) => {
+      if (!prev) return prev
+      const next = { ...prev, ...patch }
+      writeCachedProfile(next.id, next)
+      return next
+    })
   }, [])
 
   const refreshProfile = useCallback(async (): Promise<Profile | null> => {

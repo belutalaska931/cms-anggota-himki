@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase'
 
 export const AUDIT_MODULES = [
   'Keanggotaan',
+  'Portal Mandiri Anggota',
   'Tata Kelola DPD',
   'Helpdesk & Aspirasi',
   'Manajemen User',

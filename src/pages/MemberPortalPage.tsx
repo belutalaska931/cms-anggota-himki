@@ -1,23 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   Award,
-  Building2,
   CalendarClock,
   CheckCircle2,
   Download,
   ExternalLink,
-  LifeBuoy,
   Loader2,
   Receipt,
-  RefreshCw,
   ShieldCheck,
   Trophy,
 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import KtaCard, { KTA_HEIGHT, KTA_WIDTH } from '../components/members/KtaCard'
 import MemberSelfServiceForm from '../components/members/MemberSelfServiceForm'
-import MemberHelpdeskSection from '../components/helpdesk/MemberHelpdeskSection'
 import {
   CompanyLogo,
   EksporBadge,
@@ -26,7 +22,6 @@ import {
   SkalaBadge,
   StatusBadge,
 } from '../components/members/MemberParts'
-import { supabase } from '../lib/supabase'
 import { formatCompanyName } from '../lib/formatCompany'
 import { formatIdDate, resolveKtaDates } from '../lib/kta'
 import { calculateMemberCompleteness } from '../utils/completeness'
@@ -35,13 +30,6 @@ import { logAuditActivity } from '../utils/auditLogger'
 import { useAuth } from '../context/AuthContext'
 import { useDataCache } from '../context/DataCacheContext'
 import { useToast } from '../context/ToastContext'
-import type { Anggota } from '../types/anggota'
-
-const MEMBER_PORTAL_COLS =
-  'id, user_id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, alamat_lengkap, kota_kabupaten, email_utama, telepon_pic, nama_pic, website_url, katalog_url, status_keanggotaan, logo_url, dokumen_legalitas_url, tanggal_terbit_kta, berlaku_sampai, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, created_at, status_badan_usaha, tahun_berdiri, nomor_npwp, alamat_npwp, fax_kantor, alamat_pabrik, alamat_showroom, nama_owner, no_hp_owner, omset_tahunan_idr, pasar_dalam_negeri_persen, pasar_luar_negeri_persen, bidang_usaha, produk_detail, merek_produk, kategori_produk, kebutuhan_bahan_baku, kapasitas_pcs_bulan, kapasitas_container_bulan, tenaga_kerja_tetap, tenaga_kerja_tidak_tetap, dokumen_legalitas, sertifikat_dimiliki, foto_produk_urls, status_iuran, tahun_iuran_terakhir, riwayat_partisipasi'
-
-const MEMBER_PORTAL_COLS_FALLBACK =
-  'id, user_id, nomor_anggota, nama_perusahaan, badan_usaha, skala_usaha, dpd_id, alamat_lengkap, kota_kabupaten, email_utama, telepon_pic, nama_pic, website_url, katalog_url, status_keanggotaan, logo_url, dokumen_legalitas_url, tanggal_terbit_kta, berlaku_sampai, is_ekspor, negara_tujuan_ekspor, nilai_ekspor_usd, created_at'
 
 function preloadImage(src: string): Promise<void> {
   return new Promise((resolve) => {
@@ -53,15 +41,17 @@ function preloadImage(src: string): Promise<void> {
 }
 
 export default function MemberPortalPage() {
-  const { user, profile } = useAuth()
-  const { activeTiketCount } = useDataCache()
+  const { user } = useAuth()
+  const {
+    myMember: member,
+    myDpdName: dpdName,
+    myMemberLoading,
+    myMemberHasData,
+    myMemberError,
+    ensureMyMemberFresh,
+    updateCachedMyMember,
+  } = useDataCache()
   const toast = useToast()
-
-  const [portalTab, setPortalTab] = useState<'profil' | 'helpdesk'>('profil')
-  const [member, setMember] = useState<Anggota | null>(null)
-  const [dpdName, setDpdName] = useState<string>('')
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
 
   // Pratinjau & Unduh KTA Digital
   const ktaContainerRef = useRef<HTMLDivElement>(null)
@@ -69,61 +59,13 @@ export default function MemberPortalPage() {
   const [ktaScale, setKtaScale] = useState(0.5)
   const [downloadingKta, setDownloadingKta] = useState(false)
 
-  const loadMyCompany = useCallback(
-    async (silent = false) => {
-      if (!user) return
-      if (!silent) setLoading(true)
-      setLoadError(null)
-
-      try {
-        let res = await supabase
-          .from('anggota')
-          .select(`${MEMBER_PORTAL_COLS}, dpd:dpd_id ( id, name )`)
-          .eq('user_id', user.id)
-          .single()
-
-        if (res.error) {
-          res = await supabase
-            .from('anggota')
-            .select(`${MEMBER_PORTAL_COLS_FALLBACK}, dpd:dpd_id ( id, name )`)
-            .eq('user_id', user.id)
-            .single()
-        }
-
-        if (res.error || !res.data) {
-          setMember(null)
-          setLoadError(
-            res.error?.code === 'PGRST116'
-              ? 'Akun Anda belum terhubung ke data perusahaan HIMKI manapun. Hubungi Sekretariat DPD/DPP HIMKI.'
-              : res.error?.message ?? 'Data perusahaan tidak ditemukan.',
-          )
-          return
-        }
-
-        const raw = res.data as unknown as Anggota & {
-          dpd?: { id: string; name?: string; nama_dpd?: string } | { id: string; name?: string; nama_dpd?: string }[] | null
-        }
-        const dpdObj = Array.isArray(raw.dpd) ? (raw.dpd[0] ?? null) : raw.dpd
-        const resolvedDpdName = dpdObj?.name ?? dpdObj?.nama_dpd ?? profile?.dpd?.name ?? 'DPD HIMKI'
-
-        setMember({ ...raw, dpd: dpdObj ? { id: dpdObj.id, name: resolvedDpdName } : null })
-        setDpdName(resolvedDpdName)
-      } catch (err) {
-        setLoadError(err instanceof Error ? err.message : 'Gagal memuat data perusahaan.')
-      } finally {
-        setLoading(false)
-      }
-    },
-    [user, profile?.dpd?.name],
-  )
-
   useEffect(() => {
-    void loadMyCompany(false)
-  }, [loadMyCompany])
+    ensureMyMemberFresh()
+  }, [ensureMyMemberFresh])
 
   useEffect(() => {
     const el = ktaContainerRef.current
-    if (!el || !member || portalTab !== 'profil') return
+    if (!el || !member) return
     const update = () => {
       if (el.clientWidth > 0) {
         setKtaScale(Math.min(1, el.clientWidth / KTA_WIDTH))
@@ -133,7 +75,7 @@ export default function MemberPortalPage() {
     const ro = new ResizeObserver(update)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [member, portalTab])
+  }, [member])
 
   const completeness = useMemo(() => (member ? calculateMemberCompleteness(member) : null), [member])
   const ktaDates = useMemo(
@@ -162,7 +104,7 @@ export default function MemberPortalPage() {
         mode: 'download',
       })
       void logAuditActivity({
-        module: 'Keanggotaan',
+        module: 'Portal Mandiri Anggota',
         action: 'Unduh KTA Digital PDF',
         targetId: member.id,
         targetLabel: `${companyLabel} (${member.nomor_anggota})`,
@@ -181,10 +123,20 @@ export default function MemberPortalPage() {
     }
   }
 
-  if (loading) {
+  const showSkeleton = myMemberLoading && !myMemberHasData
+
+  if (showSkeleton) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-[#D4A338]" />
+      <div className="space-y-6">
+        <PageHeader
+          title="Profil Perusahaan & KTA Saya"
+          subtitle="Kelola kelengkapan data 18 butir perusahaan Anda dan unduh Kartu Tanda Anggota (KTA) Digital resmi HIMKI."
+        />
+        <div className="grid gap-6 xl:grid-cols-12">
+          <div className="card h-72 animate-pulse bg-slate-100 dark:bg-slate-800/50 xl:col-span-6" />
+          <div className="card h-72 animate-pulse bg-slate-100 dark:bg-slate-800/50 xl:col-span-6" />
+        </div>
+        <div className="card h-80 animate-pulse bg-slate-100 dark:bg-slate-800/50" />
       </div>
     )
   }
@@ -197,13 +149,9 @@ export default function MemberPortalPage() {
           <AlertCircle className="mx-auto h-10 w-10 text-amber-500" />
           <h2 className="text-base font-bold text-slate-900 dark:text-white">Data Perusahaan Belum Terhubung</h2>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            {loadError ?? 'Silakan hubungi Sekretariat DPD/DPP HIMKI untuk menghubungkan akun Anda ke data perusahaan.'}
+            {myMemberError ??
+              'Silakan hubungi Sekretariat DPD/DPP HIMKI untuk menghubungkan akun Anda ke data perusahaan.'}
           </p>
-          <div className="pt-2">
-            <button type="button" onClick={() => void loadMyCompany(true)} className="btn-primary text-xs">
-              <RefreshCw className="h-3.5 w-3.5" /> Muat Ulang
-            </button>
-          </div>
         </div>
       </div>
     )
@@ -212,7 +160,7 @@ export default function MemberPortalPage() {
   const displayName = formatCompanyName(member.nama_perusahaan, member.badan_usaha)
   const compBarCls =
     completeness.score >= 80
-      ? 'bg-[#0D6E62] dark:bg-[#2DD4BF]'
+      ? ''
       : completeness.score >= 50
         ? 'bg-[#D4A338]'
         : 'bg-rose-500'
@@ -232,53 +180,10 @@ export default function MemberPortalPage() {
     <div className="space-y-6">
       <PageHeader
         title="Profil Perusahaan & KTA Saya"
-        subtitle="Kelola kelengkapan data perusahaan Anda (18 butir resmi HIMKI), unduh KTA Digital terverifikasi QR, atau ajukan advokasi Helpdesk."
+        subtitle="Kelola kelengkapan data 18 butir perusahaan Anda (6 tab lengkap) dan unduh KTA Digital terverifikasi QR."
       />
 
-      {/* Tab Portal Anggota: Profil & KTA vs Layanan Advokasi & Helpdesk HIMKI */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-[#1F3834]">
-        <button
-          type="button"
-          onClick={() => setPortalTab('profil')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm ${
-            portalTab === 'profil'
-              ? 'bg-[#0D6E62] text-white shadow-sm dark:bg-[#D4A338] dark:text-[#08473F]'
-              : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-300 dark:hover:bg-[#1F3834]'
-          }`}
-        >
-          <Building2 className="h-4 w-4 shrink-0" />
-          Profil Perusahaan &amp; KTA Digital
-        </button>
-        <button
-          type="button"
-          onClick={() => setPortalTab('helpdesk')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm ${
-            portalTab === 'helpdesk'
-              ? 'bg-[#0D6E62] text-white shadow-sm dark:bg-[#D4A338] dark:text-[#08473F]'
-              : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-300 dark:hover:bg-[#1F3834]'
-          }`}
-        >
-          <LifeBuoy className="h-4 w-4 shrink-0" />
-          Layanan Advokasi &amp; Helpdesk HIMKI
-          {activeTiketCount > 0 && (
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                portalTab === 'helpdesk'
-                  ? 'bg-white/25 text-current'
-                  : 'bg-rose-500 text-white'
-              }`}
-            >
-              {activeTiketCount}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {portalTab === 'helpdesk' ? (
-        <MemberHelpdeskSection member={member} dpdName={dpdName} />
-      ) : (
-        <>
-          {/* BAGIAN ATAS: Ringkasan Status & Skor Kelengkapan + Pratinjau KTA Digital */}
+      {/* BAGIAN ATAS: Ringkasan Status & Skor Kelengkapan + Pratinjau KTA Digital */}
       <div className="grid gap-6 xl:grid-cols-12">
         {/* Kartu Ringkasan Status & Skor Kelengkapan */}
         <div className="card flex flex-col justify-between space-y-5 p-5 xl:col-span-6">
@@ -286,7 +191,10 @@ export default function MemberPortalPage() {
             <div className="flex items-start gap-4">
               <CompanyLogo url={member.logo_url} name={displayName} size={60} />
               <div className="min-w-0 flex-1">
-                <h2 className="text-lg font-extrabold leading-tight text-[#08473F] dark:text-[#2DD4BF]">
+                <h2
+                  className="text-lg font-extrabold leading-tight"
+                  style={{ color: 'var(--accent-text)' }}
+                >
                   {displayName}
                 </h2>
                 <div className="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">
@@ -303,18 +211,24 @@ export default function MemberPortalPage() {
             {/* Progress Bar Kelengkapan 18 Butir */}
             <div className="rounded-xl border border-slate-200 bg-[#F7F8F6] p-4 dark:border-[#1F3834] dark:bg-[#0D1917]">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#08473F] dark:text-[#2DD4BF]">
-                  <CheckCircle2 className="h-4 w-4 text-[#0D6E62] dark:text-[#2DD4BF]" />
+                <div
+                  className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider"
+                  style={{ color: 'var(--accent-text)' }}
+                >
+                  <CheckCircle2 className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
                   Skor Kelengkapan Data (18 Butir)
                 </div>
-                <span className="text-xl font-extrabold text-[#08473F] dark:text-[#2DD4BF]">
+                <span className="text-xl font-extrabold" style={{ color: 'var(--accent-text)' }}>
                   {completeness.score}%
                 </span>
               </div>
-              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#132421]">
+              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${compBarCls}`}
-                  style={{ width: `${completeness.score}%` }}
+                  style={{
+                    width: `${completeness.score}%`,
+                    ...(completeness.score >= 80 ? { backgroundColor: 'var(--accent-primary)' } : {}),
+                  }}
                 />
               </div>
               <div className="mt-2 text-xs text-slate-600 dark:text-slate-300">
@@ -344,7 +258,7 @@ export default function MemberPortalPage() {
 
               <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-[#1F3834] dark:bg-[#0D1917]/60">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  <CalendarClock className="h-3.5 w-3.5 text-[#0D6E62] dark:text-[#2DD4BF]" /> Masa Berlaku KTA
+                  <CalendarClock className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} /> Masa Berlaku KTA
                 </div>
                 <div className="mt-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
                   s/d {formatIdDate(ktaDates.expires)}
@@ -356,10 +270,13 @@ export default function MemberPortalPage() {
             </div>
           </div>
 
-          {/* Riwayat Partisipasi Program Nasional (Read-only untuk Member) */}
+          {/* Riwayat Partisipasi Program Nasional */}
           {riwayatPartisipasi.length > 0 && (
             <div className="border-t border-slate-100 pt-3 dark:border-[#1F3834]">
-              <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[#08473F] dark:text-[#2DD4BF]">
+              <div
+                className="mb-2 flex items-center gap-1.5 text-xs font-bold"
+                style={{ color: 'var(--accent-text)' }}
+              >
                 <Trophy className="h-3.5 w-3.5 text-[#D4A338]" />
                 Riwayat Partisipasi Program HIMKI
               </div>
@@ -384,11 +301,11 @@ export default function MemberPortalPage() {
             <div className="flex items-center gap-2">
               <Award className="h-5 w-5 text-[#D4A338]" />
               <div>
-                <h2 className="text-base font-bold text-[#08473F] dark:text-[#2DD4BF]">
+                <h2 className="text-base font-bold" style={{ color: 'var(--accent-text)' }}>
                   Kartu Tanda Anggota (KTA) Digital
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Dilengkapi QR Code verifikasi publik resmi berbasis UUID perusahaan.
+                  Dilengkapi QR Code verifikasi publik resmi dan proteksi sidik jari PDF.
                 </p>
               </div>
             </div>
@@ -396,7 +313,8 @@ export default function MemberPortalPage() {
               href={`/verify/${member.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#0D6E62]/25 px-2.5 py-1.5 text-xs font-semibold text-[#0D6E62] hover:bg-teal-50 dark:border-[#2DD4BF]/30 dark:text-[#2DD4BF] dark:hover:bg-[#1F3834]"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+              style={{ color: 'var(--accent-text)' }}
             >
               <ShieldCheck className="h-3.5 w-3.5" /> Uji Verifikasi QR
               <ExternalLink className="h-3 w-3" />
@@ -438,15 +356,13 @@ export default function MemberPortalPage() {
         </div>
       </div>
 
-      {/* BAGIAN BAWAH: Form Pembaruan Profil Perusahaan 5 Tab */}
+      {/* BAGIAN BAWAH: Form Pembaruan Profil Perusahaan 6 Tab (Setara Master Admin) */}
       <MemberSelfServiceForm
         member={member}
         dpdName={dpdName}
         userId={user?.id ?? ''}
-        onSaved={(updated) => setMember(updated)}
+        onSaved={(updated) => updateCachedMyMember(updated)}
       />
-        </>
-      )}
 
       {/* Kanvas asli 1000x707px tanpa transform untuk capture html2canvas */}
       <div aria-hidden style={{ position: 'fixed', left: -10000, top: 0, pointerEvents: 'none' }}>

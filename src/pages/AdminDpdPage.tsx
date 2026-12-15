@@ -10,12 +10,15 @@ import {
   Search,
   Shield,
   ShieldCheck,
+  UserCheck,
   UserCog,
   UserPlus,
 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import AddUserModal from '../components/admin/AddUserModal'
 import AuditLogPanel from '../components/admin/AuditLogPanel'
+import MemberAccountsPanel from '../components/admin/MemberAccountsPanel'
+import type { LinkedMemberCompany, MemberAccountRow } from '../components/admin/MemberAccountsPanel'
 import ConfirmModal from '../components/members/ConfirmModal'
 import { formatLastLogin } from '../lib/kta'
 import { supabase } from '../lib/supabase'
@@ -30,18 +33,41 @@ interface DraftAssignment {
   dpd_id: string | null
 }
 
+const PROFILE_SELECT_TIERS = [
+  'id, full_name, email, created_at, last_sign_in_at, role, dpd_id, dpd:dpd_id ( id, name )',
+  'id, full_name, email, last_sign_in_at, role, dpd_id, dpd:dpd_id ( id, name )',
+  'id, full_name, role, dpd_id, dpd:dpd_id ( id, name )',
+] as const
+
 async function fetchProfiles(): Promise<{ data: unknown[] | null; error: { message: string } | null }> {
-  const full = await supabase
-    .from('profiles')
-    .select('id, full_name, email, last_sign_in_at, role, dpd_id, dpd:dpd_id ( id, name )')
-    .order('full_name')
-  if (!full.error) return { data: full.data as unknown[], error: null }
-  // Fallback bila kolom email / last_sign_in_at belum ditambahkan di tabel profiles
-  const base = await supabase
-    .from('profiles')
-    .select('id, full_name, role, dpd_id, dpd:dpd_id ( id, name )')
-    .order('full_name')
-  return { data: (base.data as unknown[] | null) ?? null, error: base.error }
+  let lastError: { message: string } | null = null
+  for (const cols of PROFILE_SELECT_TIERS) {
+    const res = await supabase.from('profiles').select(cols).order('full_name')
+    if (!res.error) return { data: (res.data as unknown[] | null) ?? [], error: null }
+    lastError = res.error
+  }
+  return { data: null, error: lastError }
+}
+
+async function fetchLinkedMemberCompanies(): Promise<LinkedMemberCompany[]> {
+  const { data, error } = await supabase
+    .from('anggota')
+    .select('id, user_id, nomor_anggota, nama_perusahaan, badan_usaha, email_utama, nama_pic, dpd_id, created_at')
+    .not('user_id', 'is', null)
+    .order('nama_perusahaan')
+  if (error || !data) return []
+  return data as unknown as LinkedMemberCompany[]
+}
+
+function isStaffRoleValue(role?: string | null): boolean {
+  const r = (role ?? '').toLowerCase()
+  return (
+    r === 'superadmin_dpp' ||
+    r === 'admin_pusat' ||
+    r === 'admin_dpd' ||
+    r.startsWith('superadmin') ||
+    r.startsWith('admin_')
+  )
 }
 
 export default function AdminDpdPage() {
@@ -49,6 +75,7 @@ export default function AdminDpdPage() {
   const toast = useToast()
 
   const [profiles, setProfiles] = useState<Profile[]>([])
+  const [memberAccounts, setMemberAccounts] = useState<MemberAccountRow[]>([])
   const [dpds, setDpds] = useState<Dpd[]>([])
   const [drafts, setDrafts] = useState<Record<string, DraftAssignment>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
@@ -58,31 +85,92 @@ export default function AdminDpdPage() {
   const [addOpen, setAddOpen] = useState(false)
   const [resetTarget, setResetTarget] = useState<Profile | null>(null)
   const [resetting, setResetting] = useState(false)
-  const [activeTab, setActiveTab] = useState<'users' | 'audit'>('users')
+  const [activeTab, setActiveTab] = useState<'users' | 'members' | 'audit'>('users')
 
   const loadData = useCallback(
     async (silent = false) => {
       if (!silent) setLoading(true)
       try {
-        const [profRes, dpdRes] = await Promise.all([
+        const [profRes, dpdRes, linkedCompanies] = await Promise.all([
           fetchProfiles(),
           supabase.from('dpd').select('id, name').order('name'),
+          fetchLinkedMemberCompanies(),
         ])
         if (profRes.error) throw profRes.error
         if (dpdRes.error) throw dpdRes.error
 
-        const normalized = (profRes.data ?? [])
-          .map((raw) => {
-            const row = raw as unknown as Omit<Profile, 'dpd'> & { dpd: Dpd | Dpd[] | null }
-            const dpd = Array.isArray(row.dpd) ? (row.dpd[0] ?? null) : row.dpd
-            return { ...row, dpd }
+        const dpdList = (dpdRes.data ?? []) as Dpd[]
+        const dpdNameById = new Map(dpdList.map((d) => [d.id, d.name]))
+
+        const allProfiles = (profRes.data ?? []).map((raw) => {
+          const row = raw as unknown as Omit<Profile, 'dpd'> & { dpd: Dpd | Dpd[] | null }
+          const dpd = Array.isArray(row.dpd) ? (row.dpd[0] ?? null) : row.dpd
+          return { ...row, dpd }
+        })
+
+        const companyByUserId = new Map<string, LinkedMemberCompany>()
+        for (const c of linkedCompanies) {
+          if (c.user_id) companyByUserId.set(c.user_id, c)
+        }
+
+        // Tab 1: Daftar Akun Admin hanya menampilkan pengurus (superadmin_*, admin_pusat, admin_dpd)
+        const adminOnly = allProfiles.filter((p) => isStaffRoleValue(p.role))
+
+        // Tab 2: Akun Anggota (role member/anggota ATAU user yang tertaut di anggota.user_id)
+        const seenMemberIds = new Set<string>()
+        const memberRows: MemberAccountRow[] = []
+
+        for (const p of allProfiles) {
+          const roleLower = (p.role ?? '').toLowerCase()
+          const linked = companyByUserId.get(p.id) ?? null
+          const isMemberAccount =
+            roleLower === 'member' || roleLower === 'anggota' || (!isStaffRoleValue(p.role) && Boolean(linked))
+
+          if (isMemberAccount) {
+            seenMemberIds.add(p.id)
+            const resolvedDpdId = linked?.dpd_id ?? p.dpd_id ?? null
+            memberRows.push({
+              userId: p.id,
+              fullName: p.full_name || linked?.nama_pic || 'PIC Perusahaan',
+              email: p.email ?? linked?.email_utama ?? null,
+              role: p.role,
+              dpdId: resolvedDpdId,
+              dpdName:
+                (resolvedDpdId ? dpdNameById.get(resolvedDpdId) : null) ??
+                p.dpd?.name ??
+                '-',
+              createdAt: p.created_at ?? linked?.created_at ?? null,
+              lastSignInAt: p.last_sign_in_at ?? null,
+              company: linked,
+            })
+          }
+        }
+
+        // Sertakan juga perusahaan yang tertaut ke user_id namun profilenya belum ada di profiles
+        for (const c of linkedCompanies) {
+          if (!c.user_id || seenMemberIds.has(c.user_id)) continue
+          seenMemberIds.add(c.user_id)
+          memberRows.push({
+            userId: c.user_id,
+            fullName: c.nama_pic || 'PIC Perusahaan',
+            email: c.email_utama ?? null,
+            role: 'member',
+            dpdId: c.dpd_id,
+            dpdName: dpdNameById.get(c.dpd_id) ?? '-',
+            createdAt: c.created_at ?? null,
+            lastSignInAt: null,
+            company: c,
           })
-          .filter((p) => p.role !== 'member')
-        setProfiles(normalized)
-        setDpds((dpdRes.data ?? []) as Dpd[])
+        }
+
+        memberRows.sort((a, b) => a.fullName.localeCompare(b.fullName, 'id', { sensitivity: 'base' }))
+
+        setProfiles(adminOnly)
+        setMemberAccounts(memberRows)
+        setDpds(dpdList)
         setDrafts({})
       } catch (e) {
-        toast.error(`Gagal memuat data admin: ${e instanceof Error ? e.message : 'Terjadi kesalahan'}`)
+        toast.error(`Gagal memuat data akun: ${sanitizeUserError(e)}`)
       } finally {
         setLoading(false)
       }
@@ -267,7 +355,7 @@ export default function AdminDpdPage() {
         </div>
       </div>
 
-      {/* Tab Switcher: Daftar Akun Admin vs Audit Log */}
+      {/* Tab Switcher: Daftar Akun Admin | Akun Anggota | Audit Log */}
       <div className="inline-flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-[#1F3834] dark:bg-[#132421]">
         <button
           type="button"
@@ -286,6 +374,18 @@ export default function AdminDpdPage() {
         </button>
         <button
           type="button"
+          onClick={() => setActiveTab('members')}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+            activeTab === 'members'
+              ? 'tab-accent-active shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
+          }`}
+        >
+          <UserCheck className="h-4 w-4" />
+          Akun Anggota ({memberAccounts.length})
+        </button>
+        <button
+          type="button"
           onClick={() => setActiveTab('audit')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
             activeTab === 'audit'
@@ -300,6 +400,13 @@ export default function AdminDpdPage() {
 
       {activeTab === 'audit' ? (
         <AuditLogPanel />
+      ) : activeTab === 'members' ? (
+        <MemberAccountsPanel
+          accounts={memberAccounts}
+          dpds={dpds}
+          loading={loading}
+          onChanged={() => void loadData(true)}
+        />
       ) : (
         <>
           {/* Ringkasan Singkat */}

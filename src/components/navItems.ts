@@ -21,6 +21,7 @@ export const navItems: NavItem[] = [
   { to: '/petunjuk', label: 'Petunjuk Penggunaan', icon: BookOpen, roles: STAFF_ROLES },
   // Menu khusus Anggota (Self-Service Member Portal)
   { to: '/my-company', label: 'Profil Perusahaan & KTA Saya', icon: Building2, roles: ['member'] },
+  { to: '/member-helpdesk', label: 'Advokasi & Helpdesk', icon: LifeBuoy, roles: ['member'] },
   { to: '/help', label: 'Panduan Anggota', icon: BookOpen, roles: ['member'] },
 ]
 

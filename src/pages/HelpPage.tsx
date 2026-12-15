@@ -45,17 +45,17 @@ function buildMemberTabs(): GuideTab[] {
       icon: Building2,
       items: [
         {
-          q: 'Cara melengkapi profil perusahaan 18 butir & menaikkan Skor Kelengkapan Data',
+          q: 'Cara melengkapi profil perusahaan 18 butir (6 Tab) & menaikkan Skor Kelengkapan Data',
           a: (
             <Steps>
               <li>
-                Buka menu <strong>Profil Perusahaan &amp; KTA Saya</strong> di sidebar. Di bagian atas tersedia indikator <strong>Skor Kelengkapan Data (0–100%)</strong> beserta daftar data yang belum terisi.
+                Buka menu <strong>Profil Perusahaan &amp; KTA Saya</strong> di sidebar kiri. Di bagian atas tersedia indikator <strong>Skor Kelengkapan Data (0–100%)</strong> beserta daftar data yang belum terisi.
               </li>
               <li>
-                Gulir ke bagian <strong>Pembaruan Profil Perusahaan (5 Tab)</strong>: lengkapi data dasar perusahaan, alamat Kantor/Pabrik/Showroom, data Pimpinan/PIC dan tujuan pasar ekspor, bidang usaha/bahan baku/kapasitas produksi, serta dokumen legalitas, sertifikasi, dan foto produk (maksimal 4 foto).
+                Gulir ke bagian <strong>Pembaruan Profil Perusahaan (6 Tab)</strong>: lengkapi data dasar perusahaan, alamat Kantor/Pabrik/Showroom, data Pimpinan/PIC dan pasar ekspor, bidang usaha/bahan baku/kapasitas produksi, dokumen legalitas/sertifikasi/foto produk (maksimal 4 foto), serta tab ke-6 <strong>Program &amp; Iuran</strong> untuk melihat status iuran tahunan dan menambahkan catatan riwayat partisipasi pameran/pelatihan HIMKI.
               </li>
               <li>
-                Klik <strong>Simpan Perubahan Profil</strong>. Skor kelengkapan data dan tampilan KTA Digital akan langsung diperbarui.
+                Anda dapat mengisi dan menyimpan data secara bertahap kapan saja tanpa harus melengkapi seluruh kolom sekaligus, lalu klik <strong>Simpan Perubahan Profil</strong>.
               </li>
             </Steps>
           ),
@@ -65,10 +65,10 @@ function buildMemberTabs(): GuideTab[] {
           a: (
             <Bullets>
               <li>
-                Kolom resmi keanggotaan — yaitu <strong>Nomor KTA</strong>, <strong>Wilayah DPD</strong>, <strong>Status Keanggotaan</strong>, <strong>Status Iuran Tahunan</strong>, <strong>Tanggal Terbit KTA</strong>, dan <strong>Masa Berlaku</strong> — dikunci demi menjaga keabsahan data resmi asosiasi.
+                Kolom resmi keanggotaan — yaitu <strong>Nomor KTA</strong>, <strong>Wilayah DPD</strong>, <strong>Status Keanggotaan</strong>, <strong>Status Iuran Tahunan</strong>, <strong>Tahun Iuran Terakhir</strong>, <strong>Tanggal Terbit KTA</strong>, dan <strong>Masa Berlaku</strong> — dikunci demi menjaga keabsahan data resmi asosiasi.
               </li>
               <li>
-                Jika ada pembaruan iuran tahunan, perpanjangan KTA, atau perubahan wilayah DPD, silakan hubungi <strong>Sekretariat DPD</strong> atau <strong>DPP HIMKI</strong> melalui email{' '}
+                Jika ada pembaruan iuran tahunan, perpanjangan KTA, atau perubahan wilayah DPD, silakan hubungi <strong>Sekretariat DPD</strong> atau <strong>DPP HIMKI</strong> melalui menu <strong>Advokasi &amp; Helpdesk</strong> atau email{' '}
                 <a
                   href="mailto:info@himki.id"
                   className="font-semibold underline"
@@ -85,7 +85,7 @@ function buildMemberTabs(): GuideTab[] {
     },
     {
       id: 'member-kta',
-      label: '2. KTA Digital & Verifikasi QR',
+      label: '2. KTA Digital, Tampilan & Password',
       icon: Award,
       items: [
         {
@@ -96,7 +96,7 @@ function buildMemberTabs(): GuideTab[] {
                 Pada halaman <strong>Profil Perusahaan &amp; KTA Saya</strong>, periksa pratinjau KTA Digital perusahaan Anda di panel kanan atas.
               </li>
               <li>
-                Klik tombol <strong>Unduh PDF KTA Digital</strong> untuk menyimpan file PDF siap cetak beresolusi tinggi.
+                Klik tombol <strong>Unduh PDF KTA Digital</strong> untuk menyimpan file PDF terproteksi siap cetak beresolusi tinggi.
               </li>
               <li>
                 Setiap KTA memiliki <strong>Kode QR permanen</strong>. Anda, calon pembeli, atau mitra bisnis dapat memindai QR tersebut atau menekan <strong>Uji Verifikasi QR</strong> untuk membuktikan keaslian keanggotaan HIMKI secara daring.
@@ -105,14 +105,17 @@ function buildMemberTabs(): GuideTab[] {
           ),
         },
         {
-          q: 'Lupa kata sandi atau perusahaan berganti email PIC resmi',
+          q: 'Cara mengganti Mode Gelap, Tema Warna Aksen, dan Password Akun',
           a: (
             <Bullets>
               <li>
-                Jika lupa kata sandi, gunakan menu <strong>Lupa Password</strong> di halaman login atau hubungi Sekretariat DPD/DPP HIMKI.
+                Klik nama/foto profil Anda di <strong>pojok kanan atas</strong>, lalu pilih <strong>Tampilan &amp; Tema</strong> untuk mengatur Mode Terang, Mode Gelap, atau Otomatis (mengikuti jam lokal) serta memilih salah satu dari <strong>5 Tema Warna Aksen</strong>.
               </li>
               <li>
-                Jika perusahaan berganti email PIC resmi, silakan lapor ke Sekretariat DPP HIMKI agar email perusahaan diperbarui dan akun dapat diaktivasi ulang oleh PIC yang baru.
+                Untuk mengganti kata sandi secara mandiri, klik <strong>Pengaturan &amp; Password</strong> pada menu pojok kanan atas, masukkan password baru (minimal 8 karakter), lalu klik <strong>Simpan Password Baru</strong>.
+              </li>
+              <li>
+                Jika lupa kata sandi saat login atau perusahaan berganti email PIC resmi, silakan hubungi Sekretariat DPD/DPP HIMKI.
               </li>
             </Bullets>
           ),
@@ -121,21 +124,21 @@ function buildMemberTabs(): GuideTab[] {
     },
     {
       id: 'member-helpdesk',
-      label: '3. Layanan Advokasi & Helpdesk',
+      label: '3. Advokasi & Helpdesk',
       icon: LifeBuoy,
       items: [
         {
-          q: 'Cara menyampaikan keluhan atau aspirasi & memantau penanganannya',
+          q: 'Cara menyampaikan pengaduan atau aspirasi & memantau penanganannya',
           a: (
             <Steps>
               <li>
-                Di halaman <strong>Profil Perusahaan &amp; KTA Saya</strong>, buka tab <strong>Layanan Advokasi &amp; Helpdesk HIMKI</strong> lalu klik <strong>+ Ajukan Keluhan / Aspirasi Baru</strong>.
+                Buka menu <strong>Advokasi &amp; Helpdesk</strong> yang tersedia langsung di sidebar kiri, tepat di bawah <em>Profil Perusahaan &amp; KTA Saya</em>.
               </li>
               <li>
-                Pilih topik masalah (misalnya <em>Regulasi &amp; SVLK / V-Legal</em>, <em>Bahan Baku</em>, atau <em>Ekspor &amp; Kepabeanan</em>), pilih tingkat prioritas (<strong>Normal</strong> atau <strong>Mendesak</strong>), tuliskan judul, kronologi, serta tautan dokumen pendukung bila ada.
+                Pada tab <strong>Buat Pengaduan / Aspirasi Baru</strong>, pilih kategori masalah (misalnya <em>Regulasi &amp; SVLK / V-Legal</em>, <em>Bahan Baku</em>, atau <em>Ekspor &amp; Kepabeanan</em>), pilih tingkat prioritas (<strong>Normal</strong> atau <strong>Mendesak</strong>), tuliskan judul, kronologi, serta tautan bukti pendukung bila ada, lalu klik <strong>Kirim Tiket Aspirasi</strong>.
               </li>
               <li>
-                Nomor tiket otomatis terbit dan langsung diteruskan ke <strong>DPD Wilayah</strong> Anda. Pantau perkembangan status (<em>Menunggu Respon DPD → Ditangani DPD → Dieskalasi ke DPP → Selesai</em>) beserta tanggapan resmi DPD &amp; DPP di halaman yang sama.
+                Buka tab <strong>Riwayat Tiket Saya</strong> untuk memantau kode tiket otomatis, status penanganan (<em>Menunggu Respon DPD → Ditangani DPD → Dieskalasi ke DPP → Selesai</em>), serta tanggapan resmi dari pengurus DPD &amp; DPP HIMKI.
               </li>
             </Steps>
           ),

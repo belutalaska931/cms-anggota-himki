@@ -11,6 +11,7 @@ const shortLabel: Record<string, string> = {
   '/anggota': 'Anggota',
   '/youth': 'Youth',
   '/my-company': 'Perusahaan',
+  '/member-helpdesk': 'Advokasi',
   '/help': 'Panduan',
 }
 
@@ -21,7 +22,7 @@ export default function BottomNav() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-[#1F3834] dark:bg-[#132421] lg:hidden">
       {itemsForRole(profile.role).map(({ to, label, icon: Icon }) => {
-        const showBadge = to === '/helpdesk' && activeTiketCount > 0
+        const showBadge = (to === '/helpdesk' || to === '/member-helpdesk') && activeTiketCount > 0
         return (
           <NavLink
             key={to}

@@ -46,6 +46,8 @@ const AUDIT_SELECT_TIERS = [
 const MODULE_BADGE_STYLES: Record<AuditModule, string> = {
   Keanggotaan:
     'bg-emerald-100 text-emerald-800 ring-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:ring-emerald-500/30',
+  'Portal Mandiri Anggota':
+    'bg-cyan-100 text-cyan-800 ring-cyan-200 dark:bg-cyan-500/20 dark:text-cyan-300 dark:ring-cyan-500/30',
   'Tata Kelola DPD':
     'bg-indigo-100 text-indigo-800 ring-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-300 dark:ring-indigo-500/30',
   'Helpdesk & Aspirasi':
@@ -176,6 +178,7 @@ export default function AuditLogPanel() {
   const moduleCounts = useMemo(() => {
     const counts: Record<AuditModule, number> = {
       Keanggotaan: 0,
+      'Portal Mandiri Anggota': 0,
       'Tata Kelola DPD': 0,
       'Helpdesk & Aspirasi': 0,
       'Manajemen User': 0,

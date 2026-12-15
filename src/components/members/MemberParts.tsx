@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { UserCheck, UserX } from 'lucide-react'
 import { FALLBACK_LOGO } from '../../lib/mask'
 import { calculateMemberCompleteness } from '../../utils/completeness'
 import type { CompletenessInput } from '../../utils/completeness'
@@ -36,6 +37,27 @@ export const SkalaBadge = ({ value }: { value: SkalaUsaha }) => (
 export const StatusBadge = ({ value }: { value: StatusKeanggotaan }) => (
   <span className={`${base} ${statusStyle[value] ?? ''}`}>{value}</span>
 )
+
+export function AccountActivationBadge({ userId }: { userId?: string | null }) {
+  const isActivated = Boolean(userId && userId.trim())
+  return isActivated ? (
+    <span
+      title="Perusahaan ini sudah mengaktifkan akun Portal Mandiri Anggota"
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-700/60 dark:bg-emerald-500/15 dark:text-emerald-300"
+    >
+      <UserCheck className="h-3 w-3 shrink-0" />
+      Akun Aktif
+    </span>
+  ) : (
+    <span
+      title="Perusahaan ini belum mengaktifkan akun Portal Mandiri Anggota"
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+    >
+      <UserX className="h-3 w-3 shrink-0" />
+      Belum Aktivasi
+    </span>
+  )
+}
 
 export const EksporBadge = ({ isEkspor }: { isEkspor?: boolean | null }) =>
   isEkspor ? (

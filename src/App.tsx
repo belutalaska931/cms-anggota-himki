@@ -19,6 +19,7 @@ const HelpPage = lazy(() => import('./pages/HelpPage'))
 const VerifyMemberPage = lazy(() => import('./pages/VerifyMemberPage'))
 const MemberClaimPage = lazy(() => import('./pages/MemberClaimPage'))
 const MemberPortalPage = lazy(() => import('./pages/MemberPortalPage'))
+const MemberHelpdeskPage = lazy(() => import('./pages/MemberHelpdeskPage'))
 
 function PageFallback() {
   return (
@@ -78,9 +79,17 @@ export default function App() {
                   </Suspense>
                 }
               />
+              <Route
+                path="/member-helpdesk"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <MemberHelpdeskPage />
+                  </Suspense>
+                }
+              />
             </Route>
 
-            {/* Panduan untuk Pengurus & Anggota */}
+            {/* Panduan & Pengaturan Akun/Tampilan untuk Pengurus & Anggota */}
             <Route
               path="/help"
               element={
@@ -94,6 +103,30 @@ export default function App() {
               element={
                 <Suspense fallback={<PageFallback />}>
                   <HelpPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/profil"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <ProfilePage initialTab="profil" />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/pengaturan"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <ProfilePage initialTab="keamanan" />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <ProfilePage initialTab="keamanan" />
                 </Suspense>
               }
             />
@@ -145,30 +178,6 @@ export default function App() {
                 element={
                   <Suspense fallback={<PageFallback />}>
                     <HelpdeskPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="/profil"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <ProfilePage initialTab="profil" />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="/pengaturan"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <ProfilePage initialTab="keamanan" />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="/settings"
-                element={
-                  <Suspense fallback={<PageFallback />}>
-                    <ProfilePage initialTab="keamanan" />
                   </Suspense>
                 }
               />

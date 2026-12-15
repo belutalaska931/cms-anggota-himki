@@ -3,16 +3,15 @@ import type { FormEvent } from 'react'
 import {
   Building2,
   CalendarClock,
+  ClipboardList,
   ExternalLink,
   FolderOpen,
   Landmark,
   LifeBuoy,
   Loader2,
-  Plus,
-  RefreshCw,
+  MessageSquarePlus,
   Send,
   Tag,
-  X,
 } from 'lucide-react'
 import { TiketPrioritasBadge, TiketStatusBadge, TiketTimeline } from './TicketBadges'
 import { supabase } from '../../lib/supabase'
@@ -23,6 +22,7 @@ import { useDataCache } from '../../context/DataCacheContext'
 import { useToast } from '../../context/ToastContext'
 import { generateKodeTiket, TIKET_KATEGORI, TIKET_PRIORITAS } from '../../types/helpdesk'
 import { logAuditActivity } from '../../utils/auditLogger'
+import { sanitizeUserError } from '../../utils/security'
 import type { Anggota } from '../../types/anggota'
 import type { TiketAspirasi, TiketPrioritas } from '../../types/helpdesk'
 
@@ -31,6 +31,8 @@ interface Props {
   dpdName: string
 }
 
+type MemberHelpdeskTab = 'buat' | 'riwayat'
+
 export default function MemberHelpdeskSection({ member, dpdName }: Props) {
   const { user } = useAuth()
   const toast = useToast()
@@ -38,14 +40,31 @@ export default function MemberHelpdeskSection({ member, dpdName }: Props) {
     tiketList,
     tiketSchemaPending,
     tiketLoading,
-    tiketRefreshing,
     tiketHasData,
     ensureTiketFresh,
     invalidateTiket,
     upsertCachedTiket,
   } = useDataCache()
 
-  const [formOpen, setFormOpen] = useState(false)
+  const myTickets = useMemo(
+    () =>
+      tiketList.filter(
+        (t) => t.anggota_id === member.id || (Boolean(user?.id) && t.user_id === user?.id),
+      ),
+    [tiketList, member.id, user?.id],
+  )
+
+  const activeCount = useMemo(
+    () => myTickets.filter((t) => t.status !== 'Selesai').length,
+    [myTickets],
+  )
+
+  const [activeTab, setActiveTab] = useState<MemberHelpdeskTab>(() =>
+    tiketList.some((t) => t.anggota_id === member.id || (Boolean(user?.id) && t.user_id === user?.id))
+      ? 'riwayat'
+      : 'buat',
+  )
+
   const [kategori, setKategori] = useState<string>(TIKET_KATEGORI[0])
   const [prioritas, setPrioritas] = useState<TiketPrioritas>('Normal')
   const [judul, setJudul] = useState('')
@@ -56,11 +75,6 @@ export default function MemberHelpdeskSection({ member, dpdName }: Props) {
   useEffect(() => {
     ensureTiketFresh()
   }, [ensureTiketFresh])
-
-  const myTickets = useMemo(
-    () => tiketList.filter((t) => t.anggota_id === member.id),
-    [tiketList, member.id],
-  )
 
   const showSkeleton = tiketLoading && !tiketHasData
 
@@ -99,7 +113,9 @@ export default function MemberHelpdeskSection({ member, dpdName }: Props) {
         const { data, error } = await supabase
           .from('tiket_aspirasi')
           .insert(payload)
-          .select('id, kode_tiket, anggota_id, dpd_id, user_id, kategori, prioritas, judul, kronologi, lampiran_url, status, tanggapan_dpd, tanggapan_dpp, created_at, updated_at')
+          .select(
+            'id, kode_tiket, anggota_id, dpd_id, user_id, kategori, prioritas, judul, kronologi, lampiran_url, status, tanggapan_dpd, tanggapan_dpp, created_at, updated_at',
+          )
           .single()
 
         if (!error && data) {
@@ -126,7 +142,7 @@ export default function MemberHelpdeskSection({ member, dpdName }: Props) {
 
       upsertCachedTiket(created)
       void logAuditActivity({
-        module: 'Helpdesk & Aspirasi',
+        module: 'Portal Mandiri Anggota',
         action: 'Buat Tiket Aspirasi',
         targetId: created.id,
         targetLabel: `${created.kode_tiket} — ${created.judul}`,
@@ -143,11 +159,11 @@ export default function MemberHelpdeskSection({ member, dpdName }: Props) {
       setKronologi('')
       setLampiranUrl('')
       setPrioritas('Normal')
-      setFormOpen(false)
+      setActiveTab('riwayat')
       toast.success(`Tiket ${created.kode_tiket} berhasil dikirim ke ${dpdName}.`)
       void invalidateTiket()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Terjadi kesalahan saat mengirim aspirasi.')
+      toast.error(sanitizeUserError(err, 'Terjadi kesalahan saat mengirim aspirasi.'))
     } finally {
       setSubmitting(false)
     }
@@ -155,41 +171,36 @@ export default function MemberHelpdeskSection({ member, dpdName }: Props) {
 
   return (
     <div className="space-y-5">
-      {/* Header Bagian Helpdesk Anggota */}
-      <div className="card flex flex-wrap items-center justify-between gap-3 p-5">
+      {/* Banner Ringkas Layanan Advokasi */}
+      <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0D6E62]/10 text-[#0D6E62] dark:bg-[#2DD4BF]/15 dark:text-[#2DD4BF]">
+          <div
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
+          >
             <LifeBuoy className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-[#08473F] dark:text-[#2DD4BF]">
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
               Layanan Advokasi &amp; Helpdesk HIMKI
             </h2>
-            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-              Ajukan kendala regulasi (SVLK/V-Legal, bahan baku, ekspor/kepabeanan, pameran, pembiayaan, KTA) dan pantau tindak lanjut dari <strong>{dpdName}</strong> hingga <strong>DPP Pusat</strong> secara waktu nyata.
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              Sampaikan kendala regulasi (SVLK/V-Legal, bahan baku, ekspor/kepabeanan, pameran, pembiayaan, KTA) dan pantau tindak lanjut resmi dari <strong>{dpdName}</strong> hingga <strong>DPP Pusat</strong>.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void invalidateTiket()}
-            disabled={showSkeleton || tiketRefreshing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-200 dark:hover:bg-[#1F3834]"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${tiketRefreshing ? 'animate-spin text-gold' : ''}`} />
-            Segarkan
-          </button>
-          <button
-            type="button"
-            disabled={tiketSchemaPending}
-            onClick={() => setFormOpen((v) => !v)}
-            className="btn-primary text-xs"
-          >
-            {formOpen ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {formOpen ? 'Tutup Form' : '+ Ajukan Keluhan / Aspirasi Baru'}
-          </button>
+        <div className="flex items-center gap-3 text-xs">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center dark:border-slate-700 dark:bg-slate-800/60">
+            <div className="text-base font-extrabold text-slate-900 dark:text-white">{myTickets.length}</div>
+            <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Total Tiket</div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center dark:border-slate-700 dark:bg-slate-800/60">
+            <div className="text-base font-extrabold" style={{ color: 'var(--accent-primary)' }}>
+              {activeCount}
+            </div>
+            <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Sedang Diproses</div>
+          </div>
         </div>
       </div>
 
@@ -199,21 +210,56 @@ export default function MemberHelpdeskSection({ member, dpdName }: Props) {
         </div>
       )}
 
-      {/* Form Pengajuan Aspirasi Baru */}
-      {formOpen && (
-        <form
-          onSubmit={(e) => void handleSubmit(e)}
-          className="card space-y-4 border-[#0D6E62]/30 bg-teal-50/30 p-5 dark:border-[#2DD4BF]/30 dark:bg-[#132421]"
+      {/* Tab Switcher: Buat Pengaduan / Aspirasi Baru vs Riwayat Tiket Saya */}
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-[#1F3834] dark:bg-[#132421]">
+        <button
+          type="button"
+          onClick={() => setActiveTab('buat')}
+          disabled={tiketSchemaPending}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+            activeTab === 'buat'
+              ? 'tab-accent-active shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
+          }`}
         >
-          <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 dark:border-[#1F3834]">
-            <div>
-              <h3 className="text-sm font-bold text-[#08473F] dark:text-[#2DD4BF]">
-                Formulir Pengajuan Keluhan / Aspirasi Perusahaan
-              </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Tiket akan diteruskan pertama kali ke <strong>{dpdName}</strong> dengan kode pelacakan otomatis <code>HMK-YYYY-XXXX</code>.
-              </p>
-            </div>
+          <MessageSquarePlus className="h-4 w-4 shrink-0" />
+          Buat Pengaduan / Aspirasi Baru
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('riwayat')}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+            activeTab === 'riwayat'
+              ? 'tab-accent-active shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
+          }`}
+        >
+          <ClipboardList className="h-4 w-4 shrink-0" />
+          Riwayat Tiket Saya ({myTickets.length})
+          {activeCount > 0 && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                activeTab === 'riwayat' ? 'bg-white/25 text-current' : 'bg-rose-500 text-white'
+              }`}
+            >
+              {activeCount} aktif
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* TAB 1: FORMULIR BUAT PENGADUAN / ASPIRASI BARU */}
+      {activeTab === 'buat' && (
+        <form onSubmit={(e) => void handleSubmit(e)} className="card space-y-4 p-5 sm:p-6">
+          <div className="border-b border-slate-200/80 pb-3 dark:border-[#1F3834]">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              Formulir Pengajuan Keluhan / Aspirasi Perusahaan
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Tiket akan diteruskan pertama kali ke <strong>{dpdName}</strong> dengan kode pelacakan otomatis{' '}
+              <code>HMK-YYYY-XXXX</code> dan dapat dieskalasi ke Sekretariat DPP Pusat bila diperlukan.
+            </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -267,11 +313,11 @@ export default function MemberHelpdeskSection({ member, dpdName }: Props) {
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-              Kronologi Masalah *
+              Kronologi Masalah / Aspirasi *
             </label>
             <textarea
               required
-              rows={4}
+              rows={5}
               className="input-base"
               placeholder="Uraikan kronologi kejadian, instansi/aturan terkait, serta dukungan advokasi yang perusahaan Anda butuhkan…"
               value={kronologi}
@@ -293,16 +339,11 @@ export default function MemberHelpdeskSection({ member, dpdName }: Props) {
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setFormOpen(false)}
-              disabled={submitting}
-              className="rounded-lg px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#1F3834]"
-            >
-              Batal
-            </button>
-            <button type="submit" disabled={submitting} className="btn-primary text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-[#1F3834]">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              Identitas pengirim otomatis terhubung ke perusahaan <strong>{member.nama_perusahaan}</strong>.
+            </span>
+            <button type="submit" disabled={submitting || tiketSchemaPending} className="btn-primary text-xs">
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
               Kirim Tiket Aspirasi
             </button>
@@ -310,100 +351,119 @@ export default function MemberHelpdeskSection({ member, dpdName }: Props) {
         </form>
       )}
 
-      {/* Daftar Tiket Milik Perusahaan */}
-      {showSkeleton ? (
-        <div className="card space-y-3 p-6">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-[#0D1917]" />
-          ))}
-        </div>
-      ) : myTickets.length === 0 ? (
-        <div className="card p-10 text-center">
-          <LifeBuoy className="mx-auto mb-2.5 h-9 w-9 text-slate-300 dark:text-slate-600" />
-          <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-            Belum ada tiket aspirasi atau kendala yang diajukan
-          </div>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Klik tombol <strong>+ Ajukan Keluhan / Aspirasi Baru</strong> bila perusahaan Anda membutuhkan bantuan atau advokasi regulasi dari HIMKI.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {myTickets.map((t) => {
-            const safeAttachment = safeHttpUrl(t.lampiran_url)
-            return (
-              <div key={t.id} className="card space-y-4 p-5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-[#0D6E62]/10 px-2 py-0.5 font-mono text-xs font-bold text-[#08473F] dark:bg-[#2DD4BF]/15 dark:text-[#2DD4BF]">
-                        {t.kode_tiket}
-                      </span>
-                      <TiketPrioritasBadge prioritas={t.prioritas} />
-                      <TiketStatusBadge status={t.status} />
-                    </div>
-                    <h3 className="mt-2 text-base font-bold text-slate-900 dark:text-white">{t.judul}</h3>
-                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-                      <span className="inline-flex items-center gap-1">
-                        <Tag className="h-3.5 w-3.5" /> {t.kategori}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <CalendarClock className="h-3.5 w-3.5" /> Diajukan {formatLastLogin(t.created_at)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Pelacakan Status Waktu Nyata */}
-                <TiketTimeline status={t.status} />
-
-                {/* Kronologi */}
-                <div className="rounded-xl border border-slate-200/80 bg-[#F7F8F6]/70 p-3.5 text-sm leading-relaxed text-slate-700 dark:border-[#1F3834] dark:bg-[#0D1917]/60 dark:text-slate-200">
-                  <p className="whitespace-pre-wrap">{t.kronologi}</p>
-                  {safeAttachment && (
-                    <div className="mt-2.5 border-t border-slate-200/70 pt-2.5 dark:border-[#1F3834]">
-                      <a
-                        href={safeAttachment}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D6E62] hover:underline dark:text-[#2DD4BF]"
-                      >
-                        <FolderOpen className="h-3.5 w-3.5" /> Lampiran Bukti Google Drive
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </div>
-                  )}
-                </div>
-
-                {/* Kotak Balasan Resmi Pengurus DPD & DPP */}
-                {(t.tanggapan_dpd?.trim() || t.tanggapan_dpp?.trim()) && (
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {t.tanggapan_dpd?.trim() && (
-                      <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3.5 dark:border-[#1F3834] dark:bg-teal-500/10">
-                        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#08473F] dark:text-[#2DD4BF]">
-                          <Building2 className="h-3.5 w-3.5" /> Tanggapan Resmi {dpdName}
-                        </div>
-                        <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-                          {t.tanggapan_dpd}
-                        </p>
-                      </div>
-                    )}
-                    {t.tanggapan_dpp?.trim() && (
-                      <div className="rounded-xl border border-[#D4A338]/40 bg-[#FCF7E8]/70 p-3.5 dark:border-[#D4A338]/30 dark:bg-[#D4A338]/15">
-                        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#7E5918] dark:text-[#EED48E]">
-                          <Landmark className="h-3.5 w-3.5" /> Keputusan &amp; Advokasi Resmi DPP Pusat
-                        </div>
-                        <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-                          {t.tanggapan_dpp}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                )}
+      {/* TAB 2: RIWAYAT TIKET SAYA */}
+      {activeTab === 'riwayat' && (
+        <>
+          {showSkeleton ? (
+            <div className="card space-y-3 p-6">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/60" />
+              ))}
+            </div>
+          ) : myTickets.length === 0 ? (
+            <div className="card space-y-3 p-10 text-center">
+              <LifeBuoy className="mx-auto h-9 w-9 text-slate-300 dark:text-slate-600" />
+              <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                Belum ada tiket pengaduan atau aspirasi yang diajukan
               </div>
-            )
-          })}
-        </div>
+              <p className="mx-auto max-w-md text-xs text-slate-500 dark:text-slate-400">
+                Jika perusahaan Anda menghadapi kendala regulasi, ekspor, bahan baku, atau membutuhkan bantuan sekretariat HIMKI, silakan buat tiket baru.
+              </p>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  disabled={tiketSchemaPending}
+                  onClick={() => setActiveTab('buat')}
+                  className="btn-primary text-xs"
+                >
+                  <MessageSquarePlus className="h-4 w-4" />
+                  Buat Pengaduan / Aspirasi Baru
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {myTickets.map((t) => {
+                const safeAttachment = safeHttpUrl(t.lampiran_url)
+                return (
+                  <div key={t.id} className="card space-y-4 p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="badge-accent rounded px-2 py-0.5 font-mono text-xs font-bold">
+                            {t.kode_tiket}
+                          </span>
+                          <TiketPrioritasBadge prioritas={t.prioritas} />
+                          <TiketStatusBadge status={t.status} />
+                        </div>
+                        <h3 className="mt-2 text-base font-bold text-slate-900 dark:text-white">{t.judul}</h3>
+                        <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                          <span className="inline-flex items-center gap-1">
+                            <Tag className="h-3.5 w-3.5" /> {t.kategori}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarClock className="h-3.5 w-3.5" /> Diajukan {formatLastLogin(t.created_at)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Pelacakan Status Waktu Nyata */}
+                    <TiketTimeline status={t.status} />
+
+                    {/* Kronologi */}
+                    <div className="rounded-xl border border-slate-200/80 bg-[#F7F8F6]/70 p-3.5 text-sm leading-relaxed text-slate-700 dark:border-[#1F3834] dark:bg-[#0D1917]/60 dark:text-slate-200">
+                      <p className="whitespace-pre-wrap">{t.kronologi}</p>
+                      {safeAttachment && (
+                        <div className="mt-2.5 border-t border-slate-200/70 pt-2.5 dark:border-[#1F3834]">
+                          <a
+                            href={safeAttachment}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
+                            style={{ color: 'var(--accent-text)' }}
+                          >
+                            <FolderOpen className="h-3.5 w-3.5" /> Lampiran Bukti Google Drive
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Kotak Balasan Resmi Pengurus DPD & DPP */}
+                    {(t.tanggapan_dpd?.trim() || t.tanggapan_dpp?.trim()) && (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {t.tanggapan_dpd?.trim() && (
+                          <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3.5 dark:border-slate-700 dark:bg-slate-800/60">
+                            <div
+                              className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide"
+                              style={{ color: 'var(--accent-text)' }}
+                            >
+                              <Building2 className="h-3.5 w-3.5" /> Tanggapan Resmi {dpdName}
+                            </div>
+                            <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                              {t.tanggapan_dpd}
+                            </p>
+                          </div>
+                        )}
+                        {t.tanggapan_dpp?.trim() && (
+                          <div className="rounded-xl border border-[#D4A338]/40 bg-[#FCF7E8]/70 p-3.5 dark:border-[#D4A338]/30 dark:bg-[#D4A338]/15">
+                            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#7E5918] dark:text-[#EED48E]">
+                              <Landmark className="h-3.5 w-3.5" /> Keputusan &amp; Advokasi Resmi DPP Pusat
+                            </div>
+                            <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                              {t.tanggapan_dpp}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   )

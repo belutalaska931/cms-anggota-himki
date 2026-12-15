@@ -138,7 +138,7 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
                 </span>
               </div>
 
-              {isMember ? (
+              {isMember && (
                 <button
                   type="button"
                   role="menuitem"
@@ -148,51 +148,49 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
                   }}
                   className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
                 >
-                  <Building2 className="h-4 w-4 text-[#0D6E62] dark:text-[#2DD4BF]" />
+                  <Building2 className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
                   Profil Perusahaan &amp; KTA
                 </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      navigate('/profil')
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
-                  >
-                    <User className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
-                    Profil Saya
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      navigate('/profil?tab=tampilan')
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
-                  >
-                    <Palette className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
-                    Tampilan &amp; Tema
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      navigate('/pengaturan')
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
-                  >
-                    <Settings className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
-                    Pengaturan
-                  </button>
-                </>
               )}
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  navigate('/profil')
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
+              >
+                <User className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
+                Profil Saya
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  navigate('/profil?tab=tampilan')
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
+              >
+                <Palette className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
+                Tampilan &amp; Tema
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  navigate('/pengaturan')
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
+              >
+                <Settings className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
+                Pengaturan &amp; Password
+              </button>
 
               <div className="my-1.5 border-t border-slate-100 dark:border-[#1F3834]" />
 

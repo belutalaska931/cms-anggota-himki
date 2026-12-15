@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import {
+  AccountActivationBadge,
   CompanyLogo,
   CompletenessMiniBar,
   EksporBadge,
@@ -66,8 +67,19 @@ interface Filters {
   ekspor: string
   completeness: string
   program: string
+  accountStatus: string
 }
-const EMPTY: Filters = { search: '', dpd: '', badan: '', skala: '', status: '', ekspor: '', completeness: '', program: '' }
+const EMPTY: Filters = {
+  search: '',
+  dpd: '',
+  badan: '',
+  skala: '',
+  status: '',
+  ekspor: '',
+  completeness: '',
+  program: '',
+  accountStatus: '',
+}
 
 function buildPageNumbers(current: number, totalPages: number): (number | 'ellipsis')[] {
   if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i)
@@ -96,8 +108,10 @@ export default function MembersPage() {
     const dpdParam = searchParams.get('dpd') ?? ''
     const filterParam = searchParams.get('filter') ?? ''
     const programParam = searchParams.get('program') ?? ''
+    const akunParam = searchParams.get('akun') ?? ''
     const validStatus = (STATUS_KEANGGOTAAN as readonly string[]).includes(statusParam) ? statusParam : ''
     const validCompleteness = filterParam === 'incomplete' || filterParam === 'complete' ? filterParam : ''
+    const validAkun = akunParam === 'activated' || akunParam === 'unactivated' ? akunParam : ''
     const validProgram =
       programParam === 'pernah' ||
       programParam === 'belum' ||
@@ -110,6 +124,7 @@ export default function MembersPage() {
       dpd: isAdminDpd ? '' : dpdParam,
       completeness: validCompleteness,
       program: validProgram,
+      accountStatus: validAkun,
     }
   })
   const [page, setPage] = useState(0)
@@ -154,6 +169,8 @@ export default function MembersPage() {
       if (filters.status && m.status_keanggotaan !== filters.status) return false
       if (filters.ekspor === 'ekspor' && !m.is_ekspor) return false
       if (filters.ekspor === 'lokal' && m.is_ekspor) return false
+      if (filters.accountStatus === 'activated' && !m.user_id) return false
+      if (filters.accountStatus === 'unactivated' && Boolean(m.user_id)) return false
 
       if (q) {
         const hay = `${m.nama_perusahaan} ${m.nomor_anggota} ${m.kota_kabupaten} ${m.nama_pic}`.toLowerCase()
@@ -226,9 +243,9 @@ export default function MembersPage() {
 
   const setFilter = (k: keyof Filters, v: string) => {
     setFilters((p) => ({ ...p, [k]: v }))
-    if (k === 'status' || k === 'dpd' || k === 'completeness' || k === 'program') {
+    if (k === 'status' || k === 'dpd' || k === 'completeness' || k === 'program' || k === 'accountStatus') {
       const next = new URLSearchParams(searchParams)
-      const paramKey = k === 'completeness' ? 'filter' : k
+      const paramKey = k === 'completeness' ? 'filter' : k === 'accountStatus' ? 'akun' : k
       if (v) next.set(paramKey, v)
       else next.delete(paramKey)
       setSearchParams(next, { replace: true })
@@ -244,6 +261,7 @@ export default function MembersPage() {
       filters.ekspor ||
       filters.completeness ||
       filters.program ||
+      filters.accountStatus ||
       (!isAdminDpd && filters.dpd),
   )
 
@@ -513,7 +531,7 @@ export default function MembersPage() {
             className="input-base pl-10"
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
             <select
               value={lockedDpd || filters.dpd}
@@ -558,6 +576,16 @@ export default function MembersPage() {
                 <option key={p} value={p}>{p}</option>
               ))}
             </optgroup>
+          </select>
+          <select
+            value={filters.accountStatus}
+            onChange={(e) => setFilter('accountStatus', e.target.value)}
+            aria-label="Filter Status Akun Mandiri"
+            className="input-base"
+          >
+            <option value="">Semua Status Akun</option>
+            <option value="activated">Sudah Aktivasi Akun</option>
+            <option value="unactivated">Belum Aktivasi Akun</option>
           </select>
         </div>
         {hasActive && (
@@ -653,7 +681,10 @@ export default function MembersPage() {
                         </td>
                         <td className="px-4 py-3"><SkalaBadge value={m.skala_usaha} /></td>
                         <td className="px-4 py-3">
-                          <StatusBadge value={m.status_keanggotaan} />
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusBadge value={m.status_keanggotaan} />
+                            <AccountActivationBadge userId={m.user_id} />
+                          </div>
                           <CompletenessMiniBar member={m} />
                         </td>
                         <td className="px-4 py-3"><div className="flex justify-end"><Actions m={m} /></div></td>
@@ -691,6 +722,7 @@ export default function MembersPage() {
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <SkalaBadge value={m.skala_usaha} />
                       <StatusBadge value={m.status_keanggotaan} />
+                      <AccountActivationBadge userId={m.user_id} />
                       <EksporBadge isEkspor={m.is_ekspor} />
                       <IuranBadge status={m.status_iuran} tahun={m.tahun_iuran_terakhir} hideWhenEmpty />
                     </div>

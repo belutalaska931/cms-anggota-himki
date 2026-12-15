@@ -18,7 +18,7 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
   return (
     <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
       {itemsForRole(profile.role).map(({ to, label, icon: Icon }) => {
-        const showBadge = to === '/helpdesk' && activeTiketCount > 0
+        const showBadge = (to === '/helpdesk' || to === '/member-helpdesk') && activeTiketCount > 0
         return (
           <NavLink
             key={to}
