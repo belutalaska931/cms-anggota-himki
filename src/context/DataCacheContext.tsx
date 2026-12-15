@@ -359,6 +359,7 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
   const activeScopeRef = useRef<string | null>(null)
   const hasDataRef = useRef(false)
   const lastFetchedRef = useRef<number | null>(null)
+  const revalidatedScopeOnLoadRef = useRef<string | null>(null)
 
   hasDataRef.current = hasData
   lastFetchedRef.current = lastFetchedAt
@@ -375,6 +376,7 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
   const tiketActiveScopeRef = useRef<string | null>(null)
   const tiketHasDataRef = useRef(false)
   const tiketFetchedRef = useRef<number | null>(null)
+  const revalidatedTiketOnLoadRef = useRef<string | null>(null)
 
   tiketHasDataRef.current = tiketHasData
   tiketFetchedRef.current = tiketFetchedAt
@@ -391,6 +393,7 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
   const youthActiveScopeRef = useRef<string | null>(null)
   const youthHasDataRef = useRef(false)
   const youthFetchedRef = useRef<number | null>(null)
+  const revalidatedYouthOnLoadRef = useRef<string | null>(null)
 
   youthHasDataRef.current = youthHasData
   youthFetchedRef.current = youthFetchedAt
@@ -592,10 +595,16 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
       setLastFetchedAt(cached.fetchedAt)
       setLoading(false)
 
-      if (Date.now() - cached.fetchedAt > CACHE_TTL_MS) {
+      // Revalidate otomatis di latar belakang setiap kali halaman dimuat ulang (F5 / reload browser)
+      if (
+        revalidatedScopeOnLoadRef.current !== scopeKey ||
+        Date.now() - cached.fetchedAt > CACHE_TTL_MS
+      ) {
+        revalidatedScopeOnLoadRef.current = scopeKey
         void runFetch(scopeKey, true)
       }
     } else {
+      revalidatedScopeOnLoadRef.current = scopeKey
       setAnggotaList([])
       setDpdList([])
       setHasData(false)
@@ -627,10 +636,16 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
       setTiketFetchedAt(cached.fetchedAt)
       setTiketLoading(false)
 
-      if (Date.now() - cached.fetchedAt > CACHE_TTL_MS) {
+      // Revalidate otomatis di latar belakang saat reload browser (F5)
+      if (
+        revalidatedTiketOnLoadRef.current !== tiketScopeKey ||
+        Date.now() - cached.fetchedAt > CACHE_TTL_MS
+      ) {
+        revalidatedTiketOnLoadRef.current = tiketScopeKey
         void runTiketFetch(tiketScopeKey, true)
       }
     } else {
+      revalidatedTiketOnLoadRef.current = tiketScopeKey
       setTiketList([])
       setTiketHasData(false)
       setTiketFetchedAt(null)
@@ -661,7 +676,12 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
       setYouthFetchedAt(cached.fetchedAt)
       setYouthLoading(false)
 
-      if (Date.now() - cached.fetchedAt > CACHE_TTL_MS) {
+      // Revalidate otomatis di latar belakang saat reload browser (F5)
+      if (
+        revalidatedYouthOnLoadRef.current !== youthScopeKey ||
+        Date.now() - cached.fetchedAt > CACHE_TTL_MS
+      ) {
+        revalidatedYouthOnLoadRef.current = youthScopeKey
         void runYouthFetch(youthScopeKey, true)
       }
     } else {

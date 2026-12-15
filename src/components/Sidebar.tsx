@@ -28,9 +28,17 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
             className={({ isActive }) =>
               `relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                 isActive
-                  ? 'bg-[#D4A338] font-semibold text-[#08473F] shadow-sm'
+                  ? 'font-semibold shadow-sm'
                   : 'text-teal-50/85 hover:bg-white/10 hover:text-white'
               } ${collapsed ? 'justify-center' : ''}`
+            }
+            style={({ isActive }) =>
+              isActive
+                ? {
+                    backgroundColor: 'var(--accent-nav-active-bg)',
+                    color: 'var(--accent-nav-active-text)',
+                  }
+                : undefined
             }
           >
             {({ isActive }) => (
@@ -69,7 +77,10 @@ export default function Sidebar({ mobileOpen, onCloseMobile }: Props) {
     <>
       {/* Desktop: Sticky full-height sidebar */}
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col justify-between bg-gradient-to-b from-[#0B5E54] to-[#08473F] transition-all duration-200 dark:from-[#0A2925] dark:to-[#071C19] lg:flex ${
+        style={{
+          backgroundImage: 'linear-gradient(to bottom, var(--accent-sidebar-from), var(--accent-sidebar-to))',
+        }}
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col justify-between transition-all duration-200 lg:flex ${
           sidebarCollapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
@@ -115,7 +126,12 @@ export default function Sidebar({ mobileOpen, onCloseMobile }: Props) {
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={onCloseMobile} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col bg-gradient-to-b from-[#0B5E54] to-[#08473F] dark:from-[#0A2925] dark:to-[#071C19]">
+          <aside
+            style={{
+              backgroundImage: 'linear-gradient(to bottom, var(--accent-sidebar-from), var(--accent-sidebar-to))',
+            }}
+            className="absolute inset-y-0 left-0 flex w-72 flex-col"
+          >
             <div className="flex min-h-[4.5rem] shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
               <div className="flex min-w-0 items-center gap-3">
                 <Logo size={40} className="!bg-[#F9F6F0]" />

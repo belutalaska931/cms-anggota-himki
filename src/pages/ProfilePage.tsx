@@ -1,21 +1,32 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   AlertCircle,
   Camera,
+  Check,
   CheckCircle2,
+  DatabaseBackup,
   Eye,
   EyeOff,
   KeyRound,
   Loader2,
+  Moon,
+  Palette,
   Save,
+  Sun,
+  SunMoon,
   User,
 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
+import BackupRestorePanel from '../components/profile/BackupRestorePanel'
 import { supabase } from '../lib/supabase'
+import { isSuperadminRole } from '../lib/backupRestore'
 import { compressAvatarImage, formatFileSize } from '../lib/imageCompress'
 import type { CompressedLogoResult } from '../lib/imageCompress'
 import { useAuth } from '../context/AuthContext'
+import { ACCENT_THEMES, useTheme } from '../context/ThemeContext'
+import type { ThemeMode } from '../context/ThemeContext'
 import { useToast } from '../context/ToastContext'
 import { ROLE_LABELS } from '../types'
 
@@ -26,18 +37,81 @@ const AVATAR_TYPES: Record<string, string> = {
 }
 const MAX_AVATAR_SOURCE = 10 * 1024 * 1024
 
+type ProfileTab = 'profil' | 'tampilan' | 'keamanan' | 'backup'
+
 interface Props {
-  initialTab?: 'profil' | 'keamanan'
+  initialTab?: 'profil' | 'keamanan' | 'tampilan'
 }
+
+const MODE_OPTIONS: {
+  id: ThemeMode
+  label: string
+  desc: string
+  icon: typeof Sun
+}[] = [
+  {
+    id: 'light',
+    label: 'Terang',
+    desc: 'Latar bersih dan cerah, cocok untuk ruangan terang di siang hari.',
+    icon: Sun,
+  },
+  {
+    id: 'dark',
+    label: 'Gelap',
+    desc: 'Nyaman di mata saat bekerja malam hari atau dalam ruangan redup.',
+    icon: Moon,
+  },
+  {
+    id: 'auto',
+    label: 'Otomatis (Jam / Sistem)',
+    desc: 'Otomatis Gelap saat pukul 18.00–05.59 atau mengikuti pengaturan perangkat.',
+    icon: SunMoon,
+  },
+]
 
 export default function ProfilePage({ initialTab = 'profil' }: Props) {
   const { user, profile, updateLocalProfile } = useAuth()
+  const { themeMode, isDark, setThemeMode, accentTheme, accentPalette, setAccentTheme } = useTheme()
   const toast = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
 
-  const [tab, setTab] = useState<'profil' | 'keamanan'>(initialTab)
+  const isSuperadmin = isSuperadminRole(profile?.role)
+
+  const resolveInitialTab = (): ProfileTab => {
+    const q = searchParams.get('tab')
+    if (q === 'tampilan' || q === 'keamanan' || q === 'profil') return q
+    if (q === 'backup' && isSuperadmin) return 'backup'
+    return initialTab
+  }
+
+  const [tab, setTab] = useState<ProfileTab>(resolveInitialTab)
+
   useEffect(() => {
-    setTab(initialTab)
-  }, [initialTab])
+    const q = searchParams.get('tab')
+    if (q === 'tampilan' || q === 'keamanan' || q === 'profil') {
+      setTab(q)
+    } else if (q === 'backup' && isSuperadmin) {
+      setTab('backup')
+    } else {
+      setTab(initialTab)
+    }
+  }, [initialTab, searchParams, isSuperadmin])
+
+  useEffect(() => {
+    if (tab === 'backup' && !isSuperadmin) {
+      setTab('profil')
+    }
+  }, [tab, isSuperadmin])
+
+  const selectTab = (next: ProfileTab) => {
+    if (next === 'backup' && !isSuperadmin) return
+    setTab(next)
+    if (searchParams.has('tab')) {
+      const updated = new URLSearchParams(searchParams)
+      updated.set('tab', next)
+      setSearchParams(updated, { replace: true })
+    }
+  }
 
   // State foto profil
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
@@ -188,46 +262,89 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
   const roleText = profile ? ROLE_LABELS[profile.role] : '-'
   const displayedAvatar = avatarPreview || (!avatarImgFailed ? profile?.avatar_url : null)
 
+  const headerTitle =
+    tab === 'profil'
+      ? 'Profil Saya'
+      : tab === 'tampilan'
+        ? 'Pengaturan Tampilan'
+        : tab === 'backup'
+          ? 'Backup & Restore Data'
+          : 'Keamanan & Password'
+
+  const headerSubtitle =
+    tab === 'tampilan'
+      ? 'Sesuaikan mode Terang/Gelap serta tema warna aksen portal sesuai kenyamanan kerja Anda.'
+      : tab === 'backup'
+        ? 'Cadangkan dan pulihkan seluruh database utama CMS Anggota HIMKI secara aman.'
+        : 'Kelola foto profil, informasi akun, tampilan portal, dan keamanan kata sandi Anda.'
+
   return (
-    <div className="max-w-3xl space-y-6">
-      <PageHeader
-        title={tab === 'profil' ? 'Profil Saya' : 'Pengaturan Akun'}
-        subtitle="Kelola foto profil, informasi akun, dan keamanan kata sandi Anda."
-      />
+    <div className="max-w-4xl space-y-6">
+      <PageHeader title={headerTitle} subtitle={headerSubtitle} />
 
       {/* Tab Switcher */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-[#1F3834] dark:bg-[#132421]">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-[#1F3834] dark:bg-[#132421]">
         <button
           type="button"
-          onClick={() => setTab('profil')}
+          onClick={() => selectTab('profil')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
             tab === 'profil'
-              ? 'bg-[#0D6E62] text-white shadow-sm dark:bg-[#D4A338] dark:text-[#08473F]'
-              : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+              ? 'tab-accent-active shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
           }`}
         >
           <User className="h-4 w-4" />
           Profil Saya
         </button>
+
         <button
           type="button"
-          onClick={() => setTab('keamanan')}
+          onClick={() => selectTab('tampilan')}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+            tab === 'tampilan'
+              ? 'tab-accent-active shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
+          }`}
+        >
+          <Palette className="h-4 w-4" />
+          Tampilan
+        </button>
+
+        <button
+          type="button"
+          onClick={() => selectTab('keamanan')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
             tab === 'keamanan'
-              ? 'bg-[#0D6E62] text-white shadow-sm dark:bg-[#D4A338] dark:text-[#08473F]'
-              : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+              ? 'tab-accent-active shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
           }`}
         >
           <KeyRound className="h-4 w-4" />
           Keamanan &amp; Password
         </button>
+
+        {isSuperadmin && (
+          <button
+            type="button"
+            onClick={() => selectTab('backup')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              tab === 'backup'
+                ? 'tab-accent-active shadow-sm'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1F3834]/60 dark:hover:text-white'
+            }`}
+          >
+            <DatabaseBackup className="h-4 w-4" />
+            Backup &amp; Restore
+          </button>
+        )}
       </div>
 
-      {tab === 'profil' ? (
+      {/* TAB 1: PROFIL SAYA */}
+      {tab === 'profil' && (
         <div className="space-y-6">
           {/* Kartu Foto Profil */}
           <div className="card p-6">
-            <h2 className="text-base font-bold text-navy dark:text-white">Foto Profil</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Foto Profil</h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Format JPG, PNG, atau WebP. Gambar otomatis dipotong kotak (256×256px) dan dikompres di bawah 40 KB.
             </p>
@@ -239,10 +356,16 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
                     src={displayedAvatar}
                     alt={profile?.full_name ?? 'Foto Profil'}
                     onError={() => setAvatarImgFailed(true)}
-                    className="h-24 w-24 rounded-full object-cover ring-4 ring-[#0D6E62]/15 dark:ring-[#2DD4BF]/20"
+                    className="h-24 w-24 rounded-full object-cover ring-4 ring-slate-200 dark:ring-[#1F3834]"
                   />
                 ) : (
-                  <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#0D6E62] text-3xl font-bold text-white ring-4 ring-[#0D6E62]/15 dark:bg-[#D4A338] dark:text-[#08473F]">
+                  <div
+                    style={{
+                      backgroundColor: 'var(--accent-primary)',
+                      color: 'var(--accent-on-primary)',
+                    }}
+                    className="flex h-24 w-24 items-center justify-center rounded-full text-3xl font-bold ring-4 ring-slate-200/70 dark:ring-[#1F3834]"
+                  >
                     {profile?.full_name?.charAt(0).toUpperCase() ?? '?'}
                   </div>
                 )}
@@ -251,7 +374,7 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
               <div className="flex-1 space-y-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-200 dark:hover:bg-[#1F3834]">
-                    <Camera className="h-4 w-4 text-[#0D6E62] dark:text-[#2DD4BF]" />
+                    <Camera className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
                     Pilih Foto Baru
                     <input
                       type="file"
@@ -294,7 +417,7 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
 
           {/* Kartu Informasi & Edit Nama Lengkap */}
           <form onSubmit={(e) => void handleSaveName(e)} className="card space-y-4 p-6">
-            <h2 className="text-base font-bold text-navy dark:text-white">Informasi Akun</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Informasi Akun</h2>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -340,11 +463,170 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
             </div>
           </form>
         </div>
-      ) : (
-        /* Tab Keamanan / Ganti Password */
+      )}
+
+      {/* TAB 2: TAMPILAN (DARK MODE & TEMA WARNA AKSEN) */}
+      {tab === 'tampilan' && (
+        <div className="space-y-6">
+          {/* Mode Tampilan: Terang / Gelap / Otomatis */}
+          <div className="card space-y-4 p-6">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Mode Tampilan</h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Pilih pencahayaan layar yang paling nyaman. Pengaturan disimpan otomatis di browser perangkat Anda.
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              {MODE_OPTIONS.map((opt) => {
+                const Icon = opt.icon
+                const active = themeMode === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setThemeMode(opt.id)}
+                    aria-pressed={active}
+                    className={`relative flex flex-col items-start rounded-xl border p-4 text-left transition ${
+                      active
+                        ? 'border-2 shadow-sm'
+                        : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#0D1917]/60 dark:hover:bg-[#1F3834]/50'
+                    }`}
+                    style={
+                      active
+                        ? {
+                            borderColor: 'var(--accent-primary)',
+                            backgroundColor: 'var(--accent-soft)',
+                          }
+                        : undefined
+                    }
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <div
+                        className="flex h-10 w-10 items-center justify-center rounded-xl"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: 'var(--accent-primary)',
+                                color: 'var(--accent-on-primary)',
+                              }
+                            : undefined
+                        }
+                      >
+                        <Icon className={`h-5 w-5 ${active ? '' : 'text-slate-500 dark:text-slate-400'}`} />
+                      </div>
+                      {active && (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                          style={{
+                            backgroundColor: 'var(--accent-primary)',
+                            color: 'var(--accent-on-primary)',
+                          }}
+                        >
+                          <Check className="h-3 w-3" /> Aktif
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-3 text-sm font-bold text-slate-900 dark:text-white">
+                      {opt.label}
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      {opt.desc}
+                    </p>
+                  </button>
+                )
+              })}
+            </div>
+
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Status aktif saat ini:{' '}
+              <strong className="text-slate-800 dark:text-slate-200">
+                {isDark ? 'Mode Gelap' : 'Mode Terang'}
+              </strong>
+              {themeMode === 'auto' ? ' (diatur otomatis mengikuti jam / sistem perangkat)' : ''}.
+            </p>
+          </div>
+
+          {/* Tema Warna Aksen */}
+          <div className="card space-y-4 p-6">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Tema Warna Aksen</h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Pilih palet warna utama untuk tombol aksi, menu aktif di sidebar, garis fokus input, dan lencana. Perubahan langsung diterapkan di seluruh aplikasi.
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {ACCENT_THEMES.map((palette) => {
+                const selected = accentTheme === palette.id
+                return (
+                  <button
+                    key={palette.id}
+                    type="button"
+                    onClick={() => {
+                      setAccentTheme(palette.id)
+                      toast.success(`Tema warna "${palette.name}" diterapkan.`)
+                    }}
+                    aria-pressed={selected}
+                    className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
+                      selected
+                        ? 'border-2 shadow-sm'
+                        : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#0D1917]/60 dark:hover:bg-[#1F3834]/50'
+                    }`}
+                    style={
+                      selected
+                        ? {
+                            borderColor: palette.swatch,
+                            backgroundColor: isDark ? palette.darkSoft : palette.soft,
+                          }
+                        : undefined
+                    }
+                  >
+                    <span
+                      className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ring-2 ring-black/10 dark:ring-white/15"
+                      style={{ backgroundColor: palette.swatch }}
+                    >
+                      {selected && <Check className="h-5 w-5" />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-slate-900 dark:text-white">
+                          {palette.name}
+                        </span>
+                        <code className="text-[10px] font-mono text-slate-400">
+                          {palette.swatch}
+                        </code>
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                        {palette.description}
+                      </p>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Pratinjau Langsung */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[#F7F8F6] px-4 py-3 dark:border-[#1F3834] dark:bg-[#0D1917]">
+              <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
+                <span className="badge-accent rounded-full px-2.5 py-1 text-[11px] font-bold">
+                  Tema Aktif: {accentPalette.name}
+                </span>
+                <span>Warna tombol utama &amp; sidebar sudah diperbarui secara langsung.</span>
+              </div>
+              <span className="btn-primary pointer-events-none px-3 py-1.5 text-xs">
+                Contoh Tombol Utama
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: KEAMANAN & PASSWORD */}
+      {tab === 'keamanan' && (
         <form onSubmit={(e) => void handleSavePassword(e)} className="card space-y-4 p-6">
           <div>
-            <h2 className="text-base font-bold text-navy dark:text-white">Ubah Password</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Ubah Password</h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Gunakan minimal 8 karakter kombinasi huruf dan angka untuk menjaga keamanan akun Anda.
             </p>
@@ -418,6 +700,9 @@ export default function ProfilePage({ initialTab = 'profil' }: Props) {
           </div>
         </form>
       )}
+
+      {/* TAB 4: BACKUP & RESTORE (KHUSUS SUPERADMIN) */}
+      {tab === 'backup' && isSuperadmin && <BackupRestorePanel />}
     </div>
   )
 }

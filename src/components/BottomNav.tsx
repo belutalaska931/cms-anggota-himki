@@ -28,9 +28,10 @@ export default function BottomNav() {
             to={to}
             className={({ isActive }) =>
               `relative flex min-w-[54px] flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[10px] font-medium whitespace-nowrap ${
-                isActive ? 'text-[#0D6E62] dark:text-[#2DD4BF]' : 'text-slate-500 dark:text-slate-400'
+                isActive ? 'font-semibold' : 'text-slate-500 dark:text-slate-400'
               }`
             }
+            style={({ isActive }) => (isActive ? { color: 'var(--accent-primary)' } : undefined)}
           >
             <span className="relative">
               <Icon className="h-5 w-5" />

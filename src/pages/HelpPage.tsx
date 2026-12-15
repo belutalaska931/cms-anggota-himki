@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Award,
@@ -12,14 +12,13 @@ import {
   Sparkles,
 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
+import { isSuperadminRole } from '../lib/backupRestore'
 import { useAuth } from '../context/AuthContext'
 import { ROLE_LABELS } from '../types'
 import type { UserRole } from '../types'
 
 interface GuideItem {
   q: string
-  roles?: UserRole[]
-  roleBadge?: string
   a: ReactNode
 }
 
@@ -50,10 +49,10 @@ function buildMemberTabs(): GuideTab[] {
           a: (
             <Steps>
               <li>
-                Buka menu <strong>Profil Perusahaan &amp; KTA Saya</strong> di sidebar. Di bagian atas tersedia progress bar <strong>Skor Kelengkapan Data (0–100%)</strong> beserta daftar atribut yang belum dilengkapi.
+                Buka menu <strong>Profil Perusahaan &amp; KTA Saya</strong> di sidebar. Di bagian atas tersedia indikator <strong>Skor Kelengkapan Data (0–100%)</strong> beserta daftar data yang belum terisi.
               </li>
               <li>
-                Gulir ke bagian <strong>Pembaruan Profil Perusahaan (5 Tab)</strong>: isi data legalitas dasar, alamat Kantor/Pabrik/Showroom, data Owner/PIC &amp; orientasi pasar ekspor, bidang usaha/bahan baku/kapasitas produksi, serta dokumen legalitas, sertifikasi, dan foto produk (maks 4 foto).
+                Gulir ke bagian <strong>Pembaruan Profil Perusahaan (5 Tab)</strong>: lengkapi data dasar perusahaan, alamat Kantor/Pabrik/Showroom, data Pimpinan/PIC dan tujuan pasar ekspor, bidang usaha/bahan baku/kapasitas produksi, serta dokumen legalitas, sertifikasi, dan foto produk (maksimal 4 foto).
               </li>
               <li>
                 Klik <strong>Simpan Perubahan Profil</strong>. Skor kelengkapan data dan tampilan KTA Digital akan langsung diperbarui.
@@ -62,14 +61,22 @@ function buildMemberTabs(): GuideTab[] {
           ),
         },
         {
-          q: 'Mengapa beberapa kolom bertanda gembok (tidak bisa diubah)?',
+          q: 'Mengapa beberapa kolom bertanda gembok dan tidak bisa diubah?',
           a: (
             <Bullets>
               <li>
-                Field administratif resmi — yaitu <strong>Nomor Anggota KTA</strong>, <strong>Wilayah DPD</strong>, <strong>Status Keanggotaan</strong>, <strong>Status Iuran Tahunan</strong>, <strong>Tanggal Terbit KTA</strong>, dan <strong>Berlaku Sampai</strong> — dikunci demi menjaga validitas legalitas keanggotaan.
+                Kolom resmi keanggotaan — yaitu <strong>Nomor KTA</strong>, <strong>Wilayah DPD</strong>, <strong>Status Keanggotaan</strong>, <strong>Status Iuran Tahunan</strong>, <strong>Tanggal Terbit KTA</strong>, dan <strong>Masa Berlaku</strong> — dikunci demi menjaga keabsahan data resmi asosiasi.
               </li>
               <li>
-                Apabila terdapat pembaruan iuran tahunan, perpanjangan KTA, atau perubahan wilayah DPD, silakan hubungi <strong>Sekretariat DPD</strong> atau <strong>DPP HIMKI</strong> (<a href="mailto:info@himki.id" className="font-semibold text-[#0D6E62] underline dark:text-[#2DD4BF]">info@himki.id</a>).
+                Jika ada pembaruan iuran tahunan, perpanjangan KTA, atau perubahan wilayah DPD, silakan hubungi <strong>Sekretariat DPD</strong> atau <strong>DPP HIMKI</strong> melalui email{' '}
+                <a
+                  href="mailto:info@himki.id"
+                  className="font-semibold underline"
+                  style={{ color: 'var(--accent-primary)' }}
+                >
+                  info@himki.id
+                </a>
+                .
               </li>
             </Bullets>
           ),
@@ -82,30 +89,30 @@ function buildMemberTabs(): GuideTab[] {
       icon: Award,
       items: [
         {
-          q: 'Mengunduh Kartu Tanda Anggota (KTA) Digital & menguji QR Code',
+          q: 'Cara mengunduh Kartu Tanda Anggota (KTA) Digital & mengecek keaslian QR',
           a: (
             <Steps>
               <li>
                 Pada halaman <strong>Profil Perusahaan &amp; KTA Saya</strong>, periksa pratinjau KTA Digital perusahaan Anda di panel kanan atas.
               </li>
               <li>
-                Klik tombol <strong>Unduh PDF KTA Digital</strong> untuk mengunduh file PDF A5 Landscape resolusi tinggi siap cetak.
+                Klik tombol <strong>Unduh PDF KTA Digital</strong> untuk menyimpan file PDF siap cetak beresolusi tinggi.
               </li>
               <li>
-                Setiap KTA memiliki <strong>QR Code permanen berbasis UUID</strong>. Anda atau calon buyer/mitra dapat memindai QR tersebut atau mengklik <strong>Uji Verifikasi QR</strong> untuk mengecek keaslian keanggotaan secara publik.
+                Setiap KTA memiliki <strong>Kode QR permanen</strong>. Anda, calon pembeli, atau mitra bisnis dapat memindai QR tersebut atau menekan <strong>Uji Verifikasi QR</strong> untuk membuktikan keaslian keanggotaan HIMKI secara daring.
               </li>
             </Steps>
           ),
         },
         {
-          q: 'Ganti email PIC atau lupa kata sandi login',
+          q: 'Lupa kata sandi atau perusahaan berganti email PIC resmi',
           a: (
             <Bullets>
               <li>
-                Jika lupa kata sandi, gunakan menu <strong>Lupa Password</strong> saat login atau hubungi Sekretariat DPP/DPD HIMKI.
+                Jika lupa kata sandi, gunakan menu <strong>Lupa Password</strong> di halaman login atau hubungi Sekretariat DPD/DPP HIMKI.
               </li>
               <li>
-                Jika perusahaan berganti email PIC resmi, laporkan ke Sekretariat DPP HIMKI agar <strong>Superadmin IT</strong> memperbarui email dan melakukan <strong>Reset Ikatan Akun</strong> sehingga PIC baru dapat mengaktivasi ulang akun perusahaan.
+                Jika perusahaan berganti email PIC resmi, silakan lapor ke Sekretariat DPP HIMKI agar email perusahaan diperbarui dan akun dapat diaktivasi ulang oleh PIC yang baru.
               </li>
             </Bullets>
           ),
@@ -118,17 +125,17 @@ function buildMemberTabs(): GuideTab[] {
       icon: LifeBuoy,
       items: [
         {
-          q: 'Cara mengajukan keluhan/aspirasi regulasi & memantau eskalasi DPD → DPP',
+          q: 'Cara menyampaikan keluhan atau aspirasi & memantau penanganannya',
           a: (
             <Steps>
               <li>
                 Di halaman <strong>Profil Perusahaan &amp; KTA Saya</strong>, buka tab <strong>Layanan Advokasi &amp; Helpdesk HIMKI</strong> lalu klik <strong>+ Ajukan Keluhan / Aspirasi Baru</strong>.
               </li>
               <li>
-                Pilih kategori masalah (misal: <em>Regulasi &amp; SVLK / V-Legal</em>, <em>Bahan Baku</em>, <em>Ekspor &amp; Kepabeanan</em>, dll.), tingkat prioritas (<code>Normal</code> / <code>Mendesak</code>), isi judul, kronologi, serta tautan bukti Google Drive bila ada.
+                Pilih topik masalah (misalnya <em>Regulasi &amp; SVLK / V-Legal</em>, <em>Bahan Baku</em>, atau <em>Ekspor &amp; Kepabeanan</em>), pilih tingkat prioritas (<strong>Normal</strong> atau <strong>Mendesak</strong>), tuliskan judul, kronologi, serta tautan dokumen pendukung bila ada.
               </li>
               <li>
-                Sistem otomatis menerbitkan kode tiket <code>HMK-YYYY-XXXX</code> dan meneruskannya ke <strong>DPD Wilayah</strong> Anda. Pantau status pelacakan waktu nyata (<code>Menunggu Respon DPD</code> → <code>Ditangani DPD</code> → <code>Dieskalasi ke DPP</code> → <code>Selesai</code>) beserta kotak balasan resmi DPD &amp; DPP di halaman yang sama.
+                Nomor tiket otomatis terbit dan langsung diteruskan ke <strong>DPD Wilayah</strong> Anda. Pantau perkembangan status (<em>Menunggu Respon DPD → Ditangani DPD → Dieskalasi ke DPP → Selesai</em>) beserta tanggapan resmi DPD &amp; DPP di halaman yang sama.
               </li>
             </Steps>
           ),
@@ -138,475 +145,665 @@ function buildMemberTabs(): GuideTab[] {
   ]
 }
 
-function buildTabs(currentRole?: UserRole): GuideTab[] {
-  if (currentRole === 'member') return buildMemberTabs()
-  const roleHighlight = (role: UserRole) =>
-    currentRole === role
-      ? 'border-[#0D6E62] bg-teal-50/70 dark:border-[#2DD4BF] dark:bg-teal-500/15'
-      : 'border-slate-200 bg-[#F7F8F6] dark:border-[#1F3834] dark:bg-[#0D1917]'
+function buildStaffTabs(role?: UserRole): GuideTab[] {
+  const isSuperadmin = isSuperadminRole(role)
+  const isAdminPusat = role === 'admin_pusat'
+  const isAdminDpd = role === 'admin_dpd'
+  const isPusat = isSuperadmin || isAdminPusat
+
+  const activeBoxClass =
+    'rounded-xl border-2 p-4 shadow-sm dark:bg-[#0D1917]/80'
+  const normalBoxClass =
+    'rounded-xl border border-slate-200 bg-[#F7F8F6] p-4 dark:border-[#1F3834] dark:bg-[#0D1917]'
+
+  // 1. TAB HAK AKSES (disaring ketat sesuai peran)
+  const roleItems: GuideItem[] = []
+
+  if (isAdminDpd) {
+    roleItems.push(
+      {
+        q: 'Ruang lingkup tugas & hak akses Admin DPD Wilayah',
+        a: (
+          <div
+            className={activeBoxClass}
+            style={{
+              borderColor: 'var(--accent-primary)',
+              backgroundColor: 'var(--accent-soft)',
+            }}
+          >
+            <div className="font-bold text-slate-900 dark:text-white">Admin DPD Wilayah</div>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+              Anda memiliki wewenang penuh untuk mengelola data perusahaan anggota, data ekspor, mengubah beberapa data sekaligus, mengunggah data massal (Excel/CSV), mengunduh laporan Excel/CSV, mencetak KTA Digital, mengelola direktori <strong>Youth HIMKI</strong>, menangani <strong>Helpdesk &amp; Aspirasi</strong>, serta memperbarui profil SK, aset showroom, dan program daerah khusus di <strong>wilayah DPD Anda</strong>.
+            </p>
+          </div>
+        ),
+      },
+      {
+        q: 'Cara menangani perusahaan anggota yang mengundurkan diri atau tidak aktif',
+        a: (
+          <Bullets>
+            <li>
+              Jika ada perusahaan anggota yang mengundurkan diri atau masa berlaku keanggotaannya telah berakhir, cukup ubah status keanggotaannya menjadi <strong>Non-Aktif</strong> melalui tombol <strong>Edit</strong> atau fitur <strong>Ubah Beberapa Data Sekaligus</strong>.
+            </li>
+            <li>
+              Dengan menggunakan status <strong>Non-Aktif</strong>, riwayat keanggotaan perusahaan dan catatan keabsahan KTA Digital tetap tercatat rapi di sistem.
+            </li>
+          </Bullets>
+        ),
+      },
+    )
+  } else if (isAdminPusat) {
+    roleItems.push(
+      {
+        q: 'Peran & wewenang Admin Sekretariat DPP dan Admin DPD Wilayah',
+        a: (
+          <div className="grid gap-3 md:grid-cols-2">
+            <div
+              className={activeBoxClass}
+              style={{
+                borderColor: 'var(--accent-primary)',
+                backgroundColor: 'var(--accent-soft)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <strong className="text-slate-900 dark:text-white">Admin Sekretariat DPP</strong>
+                <span className="badge-accent rounded-full px-2 py-0.5 text-[10px] font-bold">
+                  Peran Anda
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                Mengelola data anggota seluruh 18 DPD secara nasional: memantau Dashboard &amp; Peta 18 DPD, menambah/mengedit/memverifikasi anggota, mengubah beberapa data sekaligus, mengunggah data massal (Excel/CSV), mengunduh laporan CSV/Excel, mencetak KTA Digital, mengelola <strong>Youth HIMKI</strong> (termasuk Export PDF A4), <strong>Tata Kelola 18 DPD</strong>, serta menindaklanjuti eskalasi <strong>Helpdesk</strong> tingkat DPP.
+              </p>
+            </div>
+
+            <div className={normalBoxClass}>
+              <strong className="text-slate-900 dark:text-white">Admin DPD Wilayah</strong>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                Mengelola data anggota, Youth HIMKI, Helpdesk, dan Tata Kelola khusus pada wilayah DPD miliknya sendiri. Pilihan wilayah DPD otomatis terkunci sesuai penugasan wilayah masing-masing.
+              </p>
+            </div>
+          </div>
+        ),
+      },
+      {
+        q: 'Cara menangani perusahaan anggota yang mengundurkan diri atau tidak aktif',
+        a: (
+          <Bullets>
+            <li>
+              Apabila ada anggota yang mengundurkan diri atau masa berlaku KTA-nya berakhir, ubah kolom <strong>Status Keanggotaan</strong> menjadi <strong>Non-Aktif</strong> melalui tombol <strong>Edit</strong> atau <strong>Ubah Beberapa Data Sekaligus</strong>.
+            </li>
+            <li>
+              Data tidak perlu dihapus agar sejarah keanggotaan dan hasil pemindaian Kode QR KTA tetap akurat saat dicek oleh pihak luar.
+            </li>
+          </Bullets>
+        ),
+      },
+    )
+  } else {
+    // Superadmin IT — tampilkan seluruh 3 peran + kewenangan eksklusif
+    roleItems.push(
+      {
+        q: 'Perbandingan wewenang Superadmin IT, Admin Sekretariat DPP, dan Admin DPD Wilayah',
+        a: (
+          <div className="grid gap-3 md:grid-cols-3">
+            <div
+              className={activeBoxClass}
+              style={{
+                borderColor: 'var(--accent-primary)',
+                backgroundColor: 'var(--accent-soft)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <strong className="text-slate-900 dark:text-white">Superadmin IT</strong>
+                <span className="badge-accent rounded-full px-2 py-0.5 text-[10px] font-bold">
+                  Peran Anda
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                Akses penuh seluruh 18 DPD, <strong>Manajemen Akun Admin</strong>, <strong>Riwayat Aktivitas</strong>, <strong>Sinkronisasi Data ke Website himki.id</strong>, <strong>Backup &amp; Restore Data Keseluruhan</strong>, serta satu-satunya peran yang berwenang melakukan <strong>penghapusan permanen</strong> dan <strong>Reset &amp; Ganti Seluruh Data 1 DPD</strong>.
+              </p>
+            </div>
+
+            <div className={normalBoxClass}>
+              <strong className="text-slate-900 dark:text-white">Admin Sekretariat DPP</strong>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                Mengelola data anggota seluruh 18 DPD, Youth HIMKI, Tata Kelola 18 DPD, dan eskalasi Helpdesk tanpa akses hapus permanen, manajemen akun, riwayat aktivitas, maupun backup sistem.
+              </p>
+            </div>
+
+            <div className={normalBoxClass}>
+              <strong className="text-slate-900 dark:text-white">Admin DPD Wilayah</strong>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                Fokus mengelola data anggota, Youth HIMKI, Helpdesk, dan Tata Kelola khusus wilayah DPD miliknya (pilihan DPD terkunci otomatis, tanpa akses hapus permanen anggota).
+              </p>
+            </div>
+          </div>
+        ),
+      },
+      {
+        q: 'Kebijakan penghapusan permanen data anggota & keabsahan Kode QR KTA',
+        a: (
+          <Bullets>
+            <li>
+              <strong>Hapus Permanen Khusus Superadmin IT:</strong> Agar Kode QR pada KTA Digital yang sudah tercetak tetap dapat diverifikasi, penghapusan permanen data anggota (satuan, massal, maupun Reset Total 1 DPD) hanya dibuka untuk <strong>Superadmin IT</strong>.
+            </li>
+            <li>
+              <strong>Gunakan Status Non-Aktif untuk operasional rutin:</strong> Untuk anggota yang mengundurkan diri atau masa berlakunya berakhir, pengurus cukup mengubah status menjadi <strong>Non-Aktif</strong>.
+            </li>
+          </Bullets>
+        ),
+      },
+      {
+        q: 'Manajemen Akun Admin, Riwayat Aktivitas, Sinkronisasi Website & Backup Data',
+        a: (
+          <Bullets>
+            <li>
+              <strong>Tambah &amp; Kelola Akun Pengurus:</strong> Buka menu <em>Manajemen Admin DPD</em> → klik <strong>Tambah User</strong> untuk membuat akun baru dengan peran Admin DPD, Admin Sekretariat DPP, atau Superadmin IT, serta gunakan <strong>Reset Password</strong> bila pengurus lupa kata sandi.
+            </li>
+            <li>
+              <strong>Riwayat Aktivitas:</strong> Pantau 50 perubahan data terbaru yang dilakukan oleh pengurus pada panel Riwayat Aktivitas di halaman <em>Manajemen Admin DPD</em>.
+            </li>
+            <li>
+              <strong>Sinkronisasi Data ke Website himki.id:</strong> Di halaman <em>Data Anggota</em>, klik tombol <strong>Export JSON Wix CMS</strong> untuk mengunduh berkas sinkronisasi direktori website publik <em>himki.id</em>.
+            </li>
+            <li>
+              <strong>Backup &amp; Restore Data Keseluruhan:</strong> Buka menu <strong>Profil Saya → Tab Backup &amp; Restore</strong> untuk mengunduh cadangan penuh seluruh database (18 DPD, Anggota, Youth HIMKI, dan Helpdesk) dalam satu berkas serta memulihkannya kembali dengan konfirmasi ganda.
+            </li>
+          </Bullets>
+        ),
+      },
+    )
+  }
+
+  // 2. TAB DASHBOARD
+  const dashboardItems: GuideItem[] = [
+    {
+      q: 'Membaca 4 Kartu Ringkasan Utama & Verifikasi Cepat',
+      a: (
+        <Bullets>
+          <li>
+            <strong>Total Anggota Terdaftar</strong> dan <strong>Total Anggota Aktif</strong> otomatis menyesuaikan cakupan Anda
+            {isAdminDpd ? ' di wilayah DPD Anda.' : ' (seluruh 18 DPD secara nasional).'}
+          </li>
+          <li>
+            <strong>Komposisi UMKM &amp; UKM</strong> menampilkan jumlah gabungan beserta rincian tiap skala usaha.
+          </li>
+          <li>
+            <strong>Menunggu Verifikasi</strong> menampilkan jumlah perusahaan yang masih perlu ditinjau. Klik kartu ini untuk langsung membuka daftar perusahaan tersebut di halaman Data Anggota.
+          </li>
+        </Bullets>
+      ),
+    },
+  ]
+
+  if (isPusat) {
+    dashboardItems.push({
+      q: 'Menggunakan Peta Sebaran 18 DPD & Zoom Pulau Jawa',
+      a: (
+        <Steps>
+          <li>
+            Gunakan tombol <strong>Tampilan Klaster Nasional</strong> untuk melihat sebaran seluruh 18 DPD dari Aceh hingga Sulawesi Tengah, atau klik <strong>Zoom Pulau Jawa (11 DPD)</strong> agar wilayah di Pulau Jawa tampak lebih lega dan mudah diklik.
+          </li>
+          <li>
+            Klik pin wilayah DPD manapun untuk menyorot grafik batang yang sama dan menampilkan rincian total anggota, status Aktif/Pending, skala usaha, serta badan usaha di panel kanan.
+          </li>
+          <li>
+            Klik <strong>Lihat Daftar Anggota →</strong> untuk langsung melompat ke tabel Data Anggota terfilter DPD tersebut, atau klik <strong>Reset ke Nasional</strong> untuk kembali ke tampilan nasional.
+          </li>
+        </Steps>
+      ),
+    })
+  }
+
+  dashboardItems.push({
+    q: 'Membaca Grafik Orientasi Pasar (Eksportir vs Lokal) & Tabel Eksportir',
+    a: (
+      <Bullets>
+        <li>
+          Tiga grafik lingkaran menampilkan proporsi <strong>Skala Usaha</strong>, <strong>Badan Usaha</strong>, dan <strong>Orientasi Pasar (Eksportir vs Pasar Lokal)</strong> lengkap dengan perkiraan total nilai ekspor per tahun (USD).
+        </li>
+        {isPusat && (
+          <li>
+            Seluruh grafik dan tabel eksportir otomatis mengikuti wilayah DPD yang sedang dipilih di peta (atau angka Nasional jika tidak ada DPD yang dipilih).
+          </li>
+        )}
+        <li>
+          Tabel <strong>Rincian Anggota Eksportir</strong> diurutkan dari nilai ekspor terbesar lengkap dengan daftar negara tujuan ekspor.
+        </li>
+      </Bullets>
+    ),
+  })
+
+  // 3. TAB DATA ANGGOTA & EKSPOR
+  const memberMgmtItems: GuideItem[] = [
+    {
+      q: 'Menambah atau mengedit data perusahaan & perapian otomatis',
+      a: (
+        <Steps>
+          <li>
+            Buka menu <strong>Data Anggota</strong> → klik <strong>Tambah Anggota</strong> (atau klik ikon pensil pada baris perusahaan untuk mengubah data).
+          </li>
+          <li>
+            <strong>Perapian Nama Perusahaan Otomatis:</strong> Penulisan nama perusahaan dirapikan otomatis ke huruf kapital dan disesuaikan dengan awalan badan usaha (<code>PT.</code>, <code>CV.</code>, <code>UD.</code>, atau <code>KOPERASI</code>) agar tidak terjadi penulisan ganda.
+          </li>
+          <li>
+            <strong>Alamat Website &amp; Katalog:</strong> Cukup ketik alamat domain seperti <code>contohusaha.co.id</code>; awalan tautan ditambahkan otomatis.
+          </li>
+          <li>
+            <strong>Unggah Logo &amp; Dokumen PDF:</strong> Logo perusahaan otomatis diperkecil agar ringan, sedangkan berkas legalitas PDF dibatasi maksimal <strong>500 KB</strong>.
+          </li>
+        </Steps>
+      ),
+    },
+    {
+      q: 'Mengisi Data Orientasi Pasar & Ekspor',
+      a: (
+        <Steps>
+          <li>
+            Di formulir Tambah/Edit Anggota, pilih orientasi <strong>Pasar Lokal (Domestik)</strong> atau <strong>Eksportir (Ekspor ke Luar Negeri)</strong>.
+          </li>
+          <li>
+            Jika memilih <strong>Eksportir</strong>, klik pilihan cepat negara tujuan utama (Amerika Serikat, Jepang, Jerman, Belanda, dst.) atau ketik nama negara lain lalu tekan <strong>Enter</strong>.
+          </li>
+          <li>
+            Isi rata-rata nilai ekspor per tahun (USD). Di halaman <em>Data Anggota</em>, gunakan filter <strong>Semua Orientasi</strong> untuk menyaring khusus Eksportir atau Pasar Lokal.
+          </li>
+        </Steps>
+      ),
+    },
+    {
+      q: 'Mencatat Status Iuran Tahunan & Riwayat Partisipasi Program Nasional',
+      a: (
+        <Steps>
+          <li>
+            Buka formulir <strong>Tambah / Edit Anggota</strong> lalu pilih tab <strong>6. Program &amp; Iuran</strong>.
+          </li>
+          <li>
+            Pilih <strong>Status Iuran Tahunan</strong> (<em>Lunas</em>, <em>Menunggu Pembayaran</em>, <em>Menunggak</em>, atau <em>Belum Terdata</em>) dan isi tahun iuran terakhir.
+          </li>
+          <li>
+            Pada bagian <strong>Log Partisipasi Program Nasional</strong>, pilih kegiatan (<em>IFEX</em>, <em>Trade Expo Indonesia (TEI)</em>, <em>HIMKI Academy</em>, <em>Furniture Bootcamp</em>, <em>Kurasi / PKE LPEI</em>, <em>Misi Dagang / Pameran Luar Negeri</em>, atau <em>Lainnya</em>), masukkan tahun dan peran perusahaan, lalu klik <strong>Tambah Log</strong>.
+          </li>
+          <li>
+            Gunakan filter <strong>Semua Partisipasi</strong> di halaman <em>Data Anggota</em> untuk menyaring perusahaan yang sudah atau belum pernah mengikuti program tertentu.
+          </li>
+        </Steps>
+      ),
+    },
+    {
+      q: 'Panduan Aktivasi Portal Mandiri untuk Perusahaan Anggota',
+      a: (
+        <Steps>
+          <li>
+            Pastikan perusahaan sudah memiliki <strong>Nomor KTA</strong> dan <strong>Email Perusahaan</strong> yang benar di halaman Data Anggota.
+          </li>
+          <li>
+            Arahkan PIC perusahaan membuka <code>anggota.himki.id</code> → klik <strong>Anggota HIMKI? Aktivasi Akun Perusahaan →</strong>, lalu masukkan Nomor KTA, Email Perusahaan terdaftar, dan kata sandi baru (minimal 8 karakter).
+          </li>
+          <li>
+            Klik ikon mata (<strong>Detail</strong>) pada baris perusahaan untuk melihat apakah perusahaan tersebut <strong>Sudah Aktivasi Akun</strong> atau <strong>Belum Aktivasi</strong>.
+          </li>
+          {isSuperadmin && (
+            <li>
+              <strong>Reset Ikatan Akun:</strong> Bila perusahaan berganti email PIC, perbarui email perusahaan lalu tekan tombol <strong>Reset Ikatan Akun</strong> di jendela Detail Anggota agar PIC baru dapat melakukan aktivasi ulang.
+            </li>
+          )}
+        </Steps>
+      ),
+    },
+  ]
+
+  // 4. TAB UBAH MASSAL & UNGGAH EXCEL/CSV
+  const bulkItems: GuideItem[] = [
+    {
+      q: 'Ubah Beberapa Data Sekaligus di Tabel Anggota',
+      a: (
+        <Steps>
+          <li>
+            Pada tabel <strong>Data Anggota</strong>, centang kotak di sebelah kiri beberapa perusahaan yang ingin diubah bersamaan (atau centang kotak paling atas untuk memilih semua baris di halaman tersebut).
+          </li>
+          <li>
+            Bilah aksi akan muncul di bagian bawah layar. Klik <strong>Edit Massal</strong>, lalu centang kolom yang ingin diseragamkan (misalnya <em>Status Keanggotaan</em>, <em>Skala Usaha</em>,
+            {isPusat ? ' Wilayah DPD,' : ''} atau <em>Masa Berlaku KTA</em>).
+          </li>
+          {isSuperadmin && (
+            <li>
+              Khusus Superadmin IT, tersedia pula tombol <strong>Hapus Terpilih</strong> dengan konfirmasi ketik <code>HAPUS</code> untuk menghapus beberapa data sekaligus secara permanen.
+            </li>
+          )}
+        </Steps>
+      ),
+    },
+    {
+      q: 'Unggah Data Massal (Excel/CSV) untuk Menambah & Memperbarui Data',
+      a: (
+        <Steps>
+          <li>
+            Klik tombol <strong>Import CSV</strong> → klik <strong>Download Template CSV</strong> agar susunan kolom sudah sesuai standar.
+          </li>
+          <li>
+            Isi data di Microsoft Excel (pisahkan beberapa negara ekspor dengan tanda titik koma <code>;</code>), lalu simpan sebagai <strong>CSV UTF-8</strong>.
+          </li>
+          <li>
+            Unggah file tersebut. Sistem otomatis memeriksa setiap baris dan memberi tanda <strong>Data Baru</strong> atau <strong>Update Data Lama</strong> (berdasarkan Nomor KTA) sehingga Anda bisa mengecek hasilnya sebelum disimpan.
+          </li>
+        </Steps>
+      ),
+    },
+  ]
+
+  if (isSuperadmin) {
+    bulkItems.push({
+      q: 'Reset & Ganti Seluruh Data 1 DPD (Khusus Rekonsiliasi Penuh)',
+      a: (
+        <Steps>
+          <li>
+            Gunakan mode ini hanya apabila seluruh daftar anggota lama di satu wilayah DPD ingin diganti total dengan berkas rekonsiliasi terbaru.
+          </li>
+          <li>
+            Pilih <strong>Mode 2: Reset &amp; Ganti Total Satu DPD</strong> di bagian atas jendela unggah CSV, lalu pilih wilayah DPD tujuan.
+          </li>
+          <li>
+            Unggah berkas CSV, periksa pratinjau validasi, lalu ketik <code>GANTI DATA</code> untuk menjalankan penggantian penuh.
+          </li>
+        </Steps>
+      ),
+    })
+  }
+
+  // 5. TAB KTA DIGITAL, PRIVASI & TAMPILAN
+  const ktaAppearanceItems: GuideItem[] = [
+    {
+      q: 'Mencetak Kartu Tanda Anggota (KTA) Digital PDF',
+      a: (
+        <Steps>
+          <li>
+            Pastikan <strong>Tanggal Terbit KTA</strong> sudah terisi pada formulir Edit Anggota (tanggal berlaku sampai otomatis dihitung +4 tahun).
+          </li>
+          <li>
+            Pada baris perusahaan di tabel Data Anggota, klik ikon medali (<strong>Lihat KTA</strong>).
+          </li>
+          <li>
+            Periksa tampilan kartu resmi HIMKI, lalu klik <strong>Download PDF KTA</strong> untuk mengunduh berkas PDF siap cetak.
+          </li>
+        </Steps>
+      ),
+    },
+    {
+      q: 'Menggunakan Mode Privasi saat Rapat atau Berbagi Layar',
+      a: (
+        <Bullets>
+          <li>
+            Klik tombol ikon mata <strong>Privacy Mode</strong> di bar atas kanan sebelum membagikan layar saat presentasi atau rapat daring.
+          </li>
+          <li>
+            Email perusahaan dan nomor telepon kontak otomatis disamarkan sebagian (contoh: <code>0812-XXXX-8899</code>) agar data pribadi anggota tetap terlindungi.
+          </li>
+        </Bullets>
+      ),
+    },
+    {
+      q: 'Mengatur Mode Terang/Gelap, Tema Warna Aksen, Foto Profil, & Kata Sandi',
+      a: (
+        <Steps>
+          <li>
+            Klik nama/foto profil Anda di pojok kanan atas untuk membuka menu akun.
+          </li>
+          <li>
+            Pilih <strong>Tampilan &amp; Tema</strong> (atau tab <strong>Tampilan</strong> di halaman Profil) untuk memilih mode layar <strong>Terang</strong>, <strong>Gelap</strong>, atau <strong>Otomatis (Ikuti Jam / Sistem)</strong>, serta memilih salah satu dari <strong>5 Tema Warna Aksen</strong> favorit Anda.
+          </li>
+          <li>
+            Pilih tab <strong>Profil Saya</strong> untuk mengganti foto profil atau memperbarui nama lengkap, dan tab <strong>Keamanan &amp; Password</strong> untuk mengganti kata sandi baru (minimal 8 karakter).
+          </li>
+          <li>
+            Data di portal tersimpan sementara di browser agar perpindahan menu berlangsung cepat; cukup tekan <strong>F5</strong> (muat ulang browser) kapan saja untuk menarik pembaruan terbaru dari server.
+          </li>
+        </Steps>
+      ),
+    },
+  ]
+
+  // 6. TAB TATA KELOLA DPD
+  const dpdGovItems: GuideItem[] = [
+    {
+      q: isAdminDpd
+        ? 'Memahami Skor Kesehatan DPD & Pengelolaan Wilayah Anda'
+        : 'Memahami Skor Kesehatan 18 DPD (0–100%)',
+      a: (
+        <Bullets>
+          <li>
+            {isAdminDpd
+              ? 'Buka menu Tata Kelola DPD Saya di sidebar untuk memantau skor kesehatan organisasi serta melengkapi profil SK, aset showroom, dan program pembinaan wilayah Anda.'
+              : 'Buka menu Tata Kelola 18 DPD di sidebar untuk memantau ringkasan kesehatan seluruh 18 DPD secara terpusat sekaligus memperbarui data profil SK, aset showroom, maupun program daerah.'}
+          </li>
+          <li>
+            <strong>Perhitungan Skor Kesehatan (0–100%):</strong> Terdiri dari <strong>40%</strong> rata-rata kelengkapan data anggota di DPD tersebut, <strong>30%</strong> kelengkapan profil SK (Ketua DPD, Nomor SK, Masa Bakti, Alamat Sekretariat), dan <strong>30%</strong> keaktifan organisasi (memiliki anggota aktif serta aset showroom atau program daerah).
+          </li>
+        </Bullets>
+      ),
+    },
+    {
+      q: 'Memahami Penanda Warna Masa Bakti SK & Pengingat Musda',
+      a: (
+        <Bullets>
+          <li>
+            <strong>Merah (Wajib Musda / Masa Bakti Habis):</strong> Masa bakti SK telah berakhir atau tersisa kurang dari <strong>90 hari (3 bulan)</strong>.
+          </li>
+          <li>
+            <strong>Kuning (Persiapan Musda):</strong> Sisa masa bakti SK berada pada rentang <strong>90–180 hari (3–6 bulan)</strong>.
+          </li>
+          <li>
+            <strong>Hijau (SK Aktif):</strong> Sisa masa bakti SK masih lebih dari <strong>180 hari</strong>.
+          </li>
+          <li>
+            <strong>Abu-abu (SK Belum Diinput):</strong> Tanggal berakhir masa bakti SK belum diisi.
+          </li>
+        </Bullets>
+      ),
+    },
+    {
+      q: 'Mengisi Profil SK Kepengurusan, Aset Showroom, & Program Daerah',
+      a: (
+        <Steps>
+          <li>
+            {isAdminDpd
+              ? 'Pada halaman Tata Kelola DPD Saya, klik tombol Edit Profil & SK untuk memperbarui data Ketua/Sekretaris DPD, sekretariat, Nomor SK, Tanggal SK, dan Masa Bakti.'
+              : 'Klik baris DPD pada tabel scorecard (atau tombol Kelola) untuk membuka formulir 3 bagian: Profil & SK Kepengurusan, Aset & Showroom, dan Program Daerah.'}
+          </li>
+          <li>
+            Catat <strong>Aset &amp; Showroom</strong> bersama/sentra daerah beserta lokasi dan status kepemilikannya, serta <strong>Program Daerah</strong> (nama kegiatan, periode, jumlah peserta, dan status <em>Terlaksana</em> / <em>Rencana</em>), lalu simpan perubahan.
+          </li>
+        </Steps>
+      ),
+    },
+  ]
+
+  // 7. TAB HELPDESK
+  const helpdeskItems: GuideItem[] = [
+    {
+      q: isAdminDpd
+        ? 'Cara menangani aspirasi anggota di wilayah DPD & eskalasi ke DPP Pusat'
+        : 'Alur penanganan aspirasi berjenjang (Anggota → DPD → DPP Pusat)',
+      a: (
+        <Steps>
+          <li>
+            <strong>Tiket Masuk atau Catat Manual:</strong> Anggota dapat mengirim keluhan dari Portal Anggota, atau Anda dapat menekan <strong>+ Catat Aspirasi Anggota</strong> di menu <strong>Helpdesk &amp; Aspirasi</strong> untuk mencatat laporan yang diterima lewat WhatsApp atau telepon.
+          </li>
+          <li>
+            <strong>Tindak Lanjut Tingkat DPD:</strong> Pengurus DPD meninjau laporan wilayahnya, mengisi <em>Catatan &amp; Tindak Lanjut DPD</em>, lalu mengubah status menjadi <strong>Ditangani DPD</strong>, <strong>Selesai</strong>, atau memilih <strong>Dieskalasi ke DPP</strong> apabila masalah memerlukan advokasi tingkat pusat.
+          </li>
+          {isPusat && (
+            <li>
+              <strong>Advokasi Tingkat DPP Pusat:</strong> Pengurus DPP memantau kartu <em>Dieskalasi ke DPP Pusat</em>, meninjau catatan dari DPD, mengisi <em>Keputusan / Advokasi Resmi DPP Pusat</em>, dan memperbarui status menjadi <strong>Ditangani DPP</strong> hingga <strong>Selesai</strong>.
+            </li>
+          )}
+        </Steps>
+      ),
+    },
+    {
+      q: 'Membaca Angka Penanda Tiket Aktif & Penyaringan Cepat',
+      a: (
+        <Bullets>
+          <li>
+            Angka merah kecil di menu <strong>Helpdesk &amp; Aspirasi</strong> menunjukkan jumlah laporan aktif yang belum berstatus <strong>Selesai</strong>.
+          </li>
+          <li>
+            Klik salah satu kartu ringkasan di bagian atas halaman atau gunakan kolom pencarian dan filter <em>Status</em>, <em>Kategori</em>, serta <em>Prioritas Mendesak</em> untuk menemukan tiket tertentu dengan cepat.
+          </li>
+        </Bullets>
+      ),
+    },
+  ]
+
+  // 8. TAB YOUTH HIMKI
+  const youthItems: GuideItem[] = [
+    {
+      q: isAdminDpd
+        ? 'Memantau Ringkasan & Direktori Youth HIMKI Wilayah Anda'
+        : 'Memantau Ringkasan, Grafik Sebaran DPD, & Direktori Youth HIMKI',
+      a: (
+        <Bullets>
+          <li>
+            Buka menu <strong>Youth HIMKI</strong> di bawah <em>Data Anggota</em> untuk melihat 4 kartu ringkasan: <strong>Total Anggota Youth</strong>, <strong>Wilayah DPD Aktif</strong>, <strong>Pengusaha / Owner Muda</strong>, serta <strong>Generasi Penerus &amp; Perintis</strong>.
+          </li>
+          {isPusat ? (
+            <li>
+              Klik salah satu batang wilayah pada <strong>Grafik Distribusi per DPD</strong> untuk langsung menyaring tabel direktori berdasarkan DPD tersebut.
+            </li>
+          ) : (
+            <li>
+              Banner ringkasan di bagian atas menampilkan rekap khusus anggota Youth di wilayah DPD Anda beserta komposisi kategorinya.
+            </li>
+          )}
+          <li>
+            <strong>Kontak Langsung:</strong> Klik tombol WhatsApp (format nomor otomatis disesuaikan ke tautan WhatsApp) atau tombol Instagram <code>@akun</code> pada kolom Kontak untuk langsung terhubung dengan anggota Youth.
+          </li>
+        </Bullets>
+      ),
+    },
+    {
+      q: 'Menambah, Mengedit, Unggah Excel/CSV, serta Unduh CSV & PDF (A4) Youth HIMKI',
+      a: (
+        <Steps>
+          <li>
+            <strong>Input Satuan:</strong> Klik <strong>+ Tambah Anggota Youth</strong> (atau ikon pensil di baris anggota untuk mengubah data). Isi Nama Lengkap, pilih DPD Wilayah
+            {isAdminDpd ? ' (otomatis terkunci ke wilayah DPD Anda)' : ''}, lalu lengkapi Nama Usaha, Kategori Peran, WhatsApp, Instagram, dan Keterangan/Afiliasi.
+          </li>
+          <li>
+            <strong>Unggah Data Massal (Excel/CSV):</strong> Klik <strong>Import CSV Youth</strong> → <strong>Unduh Template CSV</strong>, isi daftar anggota Youth di Excel, lalu unggah untuk meninjau hasil validasi sebelum disimpan.
+          </li>
+          <li>
+            <strong>Unduh CSV &amp; Cetak PDF Resmi (A4):</strong> Klik <strong>Export CSV</strong> untuk olah data di Excel, atau klik <strong>Export PDF</strong> untuk mengunduh berkas PDF A4 berlogo HIMKI yang otomatis terurut rapi per DPD dan abjad nama sesuai filter yang sedang aktif.
+          </li>
+        </Steps>
+      ),
+    },
+  ]
 
   return [
     {
       id: 'roles',
-      label: '1. Hak Akses (3 Peran)',
+      label: isAdminDpd ? '1. Hak Akses Anda' : '1. Hak Akses & Peran',
       icon: ShieldCheck,
-      items: [
-        {
-          q: 'Perbandingan wewenang Superadmin IT, Admin Sekretariat DPP, dan Admin DPD Wilayah',
-          a: (
-            <div className="grid gap-3 md:grid-cols-3">
-              <div className={`rounded-xl border p-3.5 ${roleHighlight('superadmin_dpp')}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <strong className="text-[#08473F] dark:text-[#2DD4BF]">Superadmin IT</strong>
-                  {currentRole === 'superadmin_dpp' && (
-                    <span className="rounded-full bg-[#D4A338] px-2 py-0.5 text-[10px] font-bold text-[#08473F]">
-                      Peran Anda
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  Akses penuh seluruh 18 DPD, Peta Klaster &amp; Grafik Nasional, Manajemen Akun Admin (tambah user, ubah role/DPD, reset password), <strong>Audit Log</strong>, <strong>Export JSON Wix CMS</strong> ke <em>himki.id</em>, serta satu-satunya peran yang berwenang melakukan <strong>penghapusan permanen data anggota</strong> &amp; <strong>Reset Total 1 DPD</strong>.
-                </p>
-              </div>
-
-              <div className={`rounded-xl border p-3.5 ${roleHighlight('admin_pusat')}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <strong className="text-[#08473F] dark:text-[#2DD4BF]">Admin Sekretariat DPP</strong>
-                  {currentRole === 'admin_pusat' && (
-                    <span className="rounded-full bg-[#D4A338] px-2 py-0.5 text-[10px] font-bold text-[#08473F]">
-                      Peran Anda
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  Kelola data anggota seluruh 18 DPD (Dashboard nasional, peta sebaran, tambah/edit/verifikasi, Bulk Edit, Import CSV Upsert, Export CSV/Excel, dan cetak PDF KTA), <strong>tanpa</strong> akses hapus permanen data anggota, Manajemen Akun, Audit Log, maupun Export JSON Wix CMS.
-                </p>
-              </div>
-
-              <div className={`rounded-xl border p-3.5 ${roleHighlight('admin_dpd')}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <strong className="text-[#08473F] dark:text-[#2DD4BF]">Admin DPD Wilayah</strong>
-                  {currentRole === 'admin_dpd' && (
-                    <span className="rounded-full bg-[#D4A338] px-2 py-0.5 text-[10px] font-bold text-[#08473F]">
-                      Peran Anda
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  Fokus mengelola data anggota, orientasi ekspor, Bulk Edit, Import CSV Upsert, Export CSV/Excel, dan cetak PDF KTA khusus anggota di <strong>wilayah DPD miliknya</strong> (dropdown DPD terkunci otomatis, <strong>tanpa</strong> akses hapus permanen).
-                </p>
-              </div>
-            </div>
-          ),
-        },
-        {
-          q: 'Kebijakan Keamanan Penghapusan Data Anggota & Validitas QR Code KTA',
-          a: (
-            <Bullets>
-              <li>
-                <strong>Hapus Permanen Khusus Superadmin IT:</strong> Demi menjaga keutuhan UUID database dan mencegah putusnya validitas QR Code pada Sertifikat KTA digital yang sudah dicetak, penghapusan permanen data anggota (hapus satuan, hapus massal, maupun Mode Reset Total DPD) hanya dapat dilakukan oleh <strong>Superadmin IT</strong> (<code>superadmin_dpp</code>).
-              </li>
-              <li>
-                <strong>Gunakan Status Non-Aktif:</strong> Apabila terdapat anggota yang mengundurkan diri atau masa berlakunya berakhir, <strong>Admin Sekretariat DPP</strong> maupun <strong>Admin DPD</strong> cukup mengubah status keanggotaan menjadi <strong><code>Non-Aktif</code></strong> melalui tombol Edit atau <em>Bulk Edit</em> (tanpa menghapus data).
-              </li>
-            </Bullets>
-          ),
-        },
-        {
-          q: 'Manajemen akun, Audit Log, & Export JSON Wix CMS',
-          roles: ['superadmin_dpp'],
-          roleBadge: 'Khusus Superadmin IT',
-          a: (
-            <Bullets>
-              <li>
-                <strong>Tambah Akun Baru:</strong> Buka menu <em>Manajemen Admin DPD</em> → klik <strong>Tambah User</strong>. Pilih salah satu dari 3 peran (<em>Admin DPD Wilayah</em>, <em>Admin Sekretariat DPP</em>, atau <em>Superadmin IT</em>).
-              </li>
-              <li>
-                <strong>Reset Password &amp; Audit Log:</strong> Klik <strong>Reset Password</strong> pada baris admin untuk mengirim tautan reset via email, dan pantau 50 aktivitas INSERT/UPDATE/DELETE terbaru pada panel <strong>Riwayat Aktivitas (Audit Log)</strong>.
-              </li>
-              <li>
-                <strong>Sinkronisasi himki.id:</strong> Di halaman <em>Data Anggota</em>, gunakan tombol <strong>Export JSON Wix CMS</strong> untuk mengunduh format khusus dataset <code>#MasterAnggotaHIMKIdataset</code>.
-              </li>
-            </Bullets>
-          ),
-        },
-      ],
+      items: roleItems,
     },
     {
       id: 'dashboard',
-      label: '2. Dashboard & Peta 18 DPD',
+      label: isAdminDpd ? '2. Dashboard Wilayah' : '2. Dashboard & Peta 18 DPD',
       icon: BarChart3,
-      items: [
-        {
-          q: 'Membaca 4 Kartu KPI & Verifikasi Cepat',
-          a: (
-            <Bullets>
-              <li><strong>Total Anggota Terdaftar</strong> &amp; <strong>Total Anggota Aktif</strong> otomatis menyesuaikan cakupan peran Anda (Nasional 18 DPD untuk Pusat, atau Wilayah untuk Admin DPD).</li>
-              <li><strong>Komposisi UMKM &amp; UKM</strong> menampilkan total gabungan serta rincian masing-masing skala usaha.</li>
-              <li><strong>Menunggu Verifikasi</strong> menampilkan jumlah anggota berstatus <em>Pending Verifikasi</em>. Klik kartu tersebut untuk langsung membuka halaman Data Anggota yang sudah terfilter Pending.</li>
-            </Bullets>
-          ),
-        },
-        {
-          q: 'Menggunakan Peta Klaster 18 DPD & Zoom Pulau Jawa',
-          roles: ['superadmin_dpp', 'admin_pusat'],
-          roleBadge: 'Khusus Pusat (DPP & Superadmin IT)',
-          a: (
-            <Steps>
-              <li>Gunakan tombol <strong>Tampilan Klaster Nasional</strong> untuk melihat sebaran seluruh 18 DPD dari Aceh hingga Sulawesi Tengah, atau klik <strong>Zoom Pulau Jawa (11 DPD)</strong> agar 11 klaster DPD di Jawa terlihat lega dan mudah diklik.</li>
-              <li>Klik pin wilayah atau kotak label klaster DPD manapun — pin akan berdenyut warna emas, batang DPD yang sama pada <strong>Diagram Batang Vertikal</strong> di bawah peta ikut tersorot, dan <strong>Panel Ringkasan</strong> di kanan langsung menampilkan total anggota, status Aktif/Pending, proporsi Skala Usaha, dan Badan Usaha.</li>
-              <li>Klik tombol <strong>Lihat Daftar Anggota →</strong> di panel ringkasan untuk langsung melompat ke tabel Data Anggota terfilter DPD tersebut, atau klik <strong>Reset ke Nasional</strong> untuk kembali ke angka nasional.</li>
-            </Steps>
-          ),
-        },
-        {
-          q: 'Membaca Grafik Orientasi Pasar (Eksportir vs Lokal) & Tabel Eksportir',
-          a: (
-            <Bullets>
-              <li>Tiga grafik donat menampilkan <strong>Proporsi Skala Usaha</strong>, <strong>Proporsi Badan Usaha</strong>, dan <strong>Proporsi Orientasi Pasar (Eksportir vs Pasar Lokal)</strong> lengkap dengan <strong>Total Akumulasi Ekspor/Tahun (USD)</strong>.</li>
-              <li>Untuk pengguna Pusat, ketiga grafik donat dan tabel <strong>Rincian Anggota Eksportir</strong> di bagian bawah otomatis mengikuti pin DPD yang sedang dipilih di peta (atau Nasional bila tidak ada yang dipilih).</li>
-              <li>Tabel <strong>Rincian Anggota Eksportir</strong> diurutkan dari nilai ekspor terbesar lengkap dengan daftar badge negara tujuan ekspor.</li>
-            </Bullets>
-          ),
-        },
-      ],
+      items: dashboardItems,
     },
     {
       id: 'members',
       label: '3. Data Anggota & Ekspor',
       icon: Building2,
-      items: [
-        {
-          q: 'Menambah/mengedit anggota & aturan Smart Auto-Format',
-          a: (
-            <Steps>
-              <li>Buka menu <strong>Data Anggota</strong> → klik <strong>Tambah Anggota</strong> (atau ikon pensil di baris anggota untuk mengedit).</li>
-              <li><strong>Smart Auto-Format Nama Perusahaan:</strong> Saat kolom nama selesai diisi, sistem otomatis mengubah ke <code>UPPERCASE</code>, merapikan spasi, dan menyesuaikan awalan <code>PT.</code>, <code>CV.</code>, <code>UD.</code>, atau <code>KOPERASI</code> sesuai pilihan Badan Usaha tanpa terjadi dobel (<code>PT PT.</code>).</li>
-              <li><strong>Smart Auto-Format Website &amp; Katalog:</strong> Cukup ketik nama domain seperti <code>kolonitimur.co.id</code>; awalan <code>https://</code> ditambahkan otomatis.</li>
-              <li><strong>Kompresi Logo &amp; Batas PDF:</strong> Logo (PNG/JPG/WebP) otomatis dikompres di browser menjadi maks <code>400×400px</code> (&lt; 80 KB). Dokumen legalitas NIB/Akta (PDF) dibatasi maksimal <strong>500 KB</strong> untuk menghemat kapasitas penyimpanan.</li>
-            </Steps>
-          ),
-        },
-        {
-          q: 'Mengisi Data Orientasi Pasar & Ekspor (Negara Tujuan & Nilai USD)',
-          a: (
-            <Steps>
-              <li>Pada form Tambah/Edit Anggota, gulir ke kotak <strong>Informasi Orientasi Pasar &amp; Ekspor</strong>.</li>
-              <li>Pilih <strong>Pasar Lokal (Domestik)</strong> atau <strong>Eksportir (Ekspor ke Luar Negeri)</strong>.</li>
-              <li>Jika memilih <strong>Eksportir</strong>, klik pilihan cepat <em>tag chips</em> 13 negara tujuan utama (Amerika Serikat, Jepang, Jerman, Belanda, dst.) atau ketik nama negara lain lalu tekan <strong>Enter</strong>.</li>
-              <li>Isi <strong>Rata-rata Nilai Ekspor per Tahun (USD)</strong> — angka otomatis terformat ribuan (contoh: <code>USD $150.000</code>). Jika diubah kembali ke <em>Pasar Lokal</em>, daftar negara &amp; nilai ekspor otomatis direset.</li>
-              <li>Di tabel Data Anggota, gunakan dropdown <strong>Semua Orientasi</strong> untuk menyaring khusus anggota <em>Eksportir</em> atau <em>Pasar Lokal</em>.</li>
-            </Steps>
-          ),
-        },
-        {
-          q: 'Mencatat Status Iuran Tahunan & Log Partisipasi Program Nasional',
-          a: (
-            <Steps>
-              <li>
-                Buka modal <strong>Tambah / Edit Anggota</strong> lalu pilih tab <strong>6. Program &amp; Iuran</strong>.
-              </li>
-              <li>
-                Atur <strong>Status Iuran Tahunan</strong> (<code>Lunas</code>, <code>Menunggu Pembayaran</code>, <code>Menunggak</code>, atau <code>Belum Terdata</code>) beserta <strong>Tahun Iuran Terakhir</strong>.
-              </li>
-              <li>
-                Pada bagian <strong>Log Partisipasi &amp; Benefit Program Nasional</strong>, pilih cepat kategori program (<em>IFEX</em>, <em>Trade Expo Indonesia (TEI)</em>, <em>HIMKI Academy</em>, <em>Furniture Bootcamp</em>, <em>Kurasi / PKE LPEI</em>, <em>Misi Dagang / Pameran Luar Negeri</em>, atau <em>Lainnya</em>), masukkan <strong>Tahun</strong> dan <strong>Keterangan/Peran</strong> (misal: <em>Exhibitor Hall 9</em>), lalu klik <strong>Tambah Log</strong>.
-              </li>
-              <li>
-                Badge riwayat program dan status iuran akan tampil di tabel &amp; <strong>Detail Anggota</strong>. Di halaman <em>Data Anggota</em>, gunakan dropdown <strong>Semua Partisipasi</strong> untuk menyaring anggota yang <em>Pernah Ikut Pameran/Program</em>, <em>Belum Pernah Ikut Program</em>, atau program tertentu untuk keperluan kurasi.
-              </li>
-            </Steps>
-          ),
-        },
-        {
-          q: 'Portal Mandiri Anggota & Panduan Uji Coba (Pilot Testing)',
-          a: (
-            <Steps>
-              <li>
-                <strong>Prasyarat Data:</strong> Pastikan perusahaan anggota yang akan mengikuti <em>pilot testing</em> sudah memiliki <strong>Nomor Anggota KTA</strong> dan <strong>Email Perusahaan</strong> (<code>email_utama</code>) yang benar di database HIMKI.
-              </li>
-              <li>
-                <strong>Aktivasi Mandiri:</strong> Arahkan PIC perusahaan ke halaman login <code>anggota.himki.id</code> → klik <strong>Anggota HIMKI? Aktivasi Akun Perusahaan →</strong> (<code>/activate-member</code>), lalu masukkan Nomor KTA, Email Perusahaan terdaftar, dan Password baru (min. 8 karakter).
-              </li>
-              <li>
-                <strong>Pemantauan Aktivasi di Detail Anggota:</strong> Buka ikon mata (<em>Detail</em>) pada baris anggota untuk melihat indikator <strong>Sudah Aktivasi Akun</strong> vs <strong>Belum Aktivasi</strong>.
-              </li>
-              <li>
-                <strong>Reset Ikatan Akun (Khusus Superadmin IT):</strong> Jika perusahaan berganti email PIC atau perlu mengulang aktivasi, <strong>Superadmin IT</strong> dapat memperbarui <code>email_utama</code> lalu menekan tombol <strong>Reset Ikatan Akun</strong> di <em>Detail Anggota</em> agar akun perusahaan dapat diklaim ulang.
-              </li>
-            </Steps>
-          ),
-        },
-        {
-          q: 'Menonaktifkan Anggota vs Penghapusan Permanen Data',
-          a: (
-            <Bullets>
-              <li>
-                <strong>Anggota Mengundurkan Diri / Masa Berlaku Habis:</strong> <strong>Admin Sekretariat DPP</strong> maupun <strong>Admin DPD</strong> cukup mengubah kolom <strong>Status Keanggotaan</strong> menjadi <strong><code>Non-Aktif</code></strong> (via tombol Edit atau <em>Edit Massal</em>) tanpa menghapus data, agar riwayat keanggotaan dan verifikasi QR Code KTA tetap terlacak dengan akurat.
-              </li>
-              <li>
-                <strong>Penghapusan Permanen:</strong> Tombol hapus permanen hanya tersedia untuk <strong>Superadmin IT</strong> (<code>superadmin_dpp</code>) guna melindungi keutuhan UUID dan validitas QR Code KTA digital.
-              </li>
-            </Bullets>
-          ),
-        },
-      ],
+      items: memberMgmtItems,
     },
     {
       id: 'bulk',
-      label: '4. Bulk Edit & Import CSV',
+      label: '4. Ubah Massal & Unggah Excel',
       icon: Layers,
-      items: [
-        {
-          q: 'Menggunakan Floating Bulk Edit & Hapus Massal',
-          a: (
-            <Steps>
-              <li>Pada tabel <strong>Data Anggota</strong>, centang kotak di sebelah kiri satu atau beberapa perusahaan (atau centang kotak di header tabel untuk memilih seluruh baris di halaman tersebut).</li>
-              <li>Bilah melayang berwarna <strong>HIMKI Deep Teal</strong> akan muncul di bagian bawah layar.</li>
-              <li>Klik <strong>Edit Massal (Bulk Edit)</strong>, lalu centang hanya kolom yang ingin diubah seragam (<em>Status Keanggotaan</em> seperti <code>Non-Aktif</code>, <em>Skala Usaha</em>, <em>Wilayah DPD</em> khusus Pusat, atau <em>Masa Berlaku KTA</em>).</li>
-              <li>Tombol <strong>Hapus Terpilih</strong> (dengan konfirmasi ketik <code>HAPUS</code>) hanya tampil dan dapat dieksekusi oleh <strong>Superadmin IT</strong> demi menjaga validitas QR Code KTA digital.</li>
-            </Steps>
-          ),
-        },
-        {
-          q: 'Import & Edit Massal via Excel / CSV (Mode Upsert)',
-          a: (
-            <Steps>
-              <li>Klik tombol <strong>Import CSV</strong> → klik <strong>Download Template CSV</strong> agar urutan kolom (termasuk <code>is_ekspor</code>, <code>negara_tujuan_ekspor</code>, dan <code>nilai_ekspor_usd</code>) sesuai skema.</li>
-              <li>Isi data di Excel (pisahkan beberapa negara ekspor dengan titik koma <code>;</code>), lalu simpan sebagai <strong>CSV UTF-8</strong>.</li>
-              <li>Pada mode default <strong>Mode 1: Tambah &amp; Perbarui (Upsert)</strong>, sistem otomatis memeriksa database dan memberi badge <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-700">Data Baru</span> atau <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">Update Data Lama</span> berdasarkan <code>nomor_anggota</code> sebelum disimpan.</li>
-            </Steps>
-          ),
-        },
-        {
-          q: 'Mode 2: Reset & Ganti Total Satu DPD (Wipe & Replace)',
-          roles: ['superadmin_dpp'],
-          roleBadge: 'Khusus Superadmin IT',
-          a: (
-            <Steps>
-              <li>Gunakan mode ini hanya bila ingin mengganti seluruh daftar anggota lama pada 1 wilayah DPD dengan file rekonsiliasi CSV terbaru (hanya tersedia untuk <strong>Superadmin IT</strong> karena menghapus data lama secara permanen).</li>
-              <li>Pilih <strong>Mode 2: Reset &amp; Ganti Total Satu DPD</strong> di bagian atas modal Import CSV, lalu pilih <strong>Wilayah DPD tujuan</strong>.</li>
-              <li>Unggah CSV, periksa pratinjau validasi, lalu ketik kata konfirmasi <code>GANTI DATA</code> untuk mengaktifkan tombol eksekusi merah.</li>
-            </Steps>
-          ),
-        },
-      ],
+      items: bulkItems,
     },
     {
-      id: 'kta-privacy',
-      label: '5. KTA Digital, Privasi & Profil',
+      id: 'kta-appearance',
+      label: '5. KTA, Privasi & Tampilan',
       icon: Award,
-      items: [
-        {
-          q: 'Mencetak Kartu Tanda Anggota (KTA) Digital PDF',
-          a: (
-            <Steps>
-              <li>Pastikan <strong>Tanggal Terbit KTA</strong> sudah diisi melalui Edit Anggota (tanggal <em>Berlaku Sampai</em> otomatis terisi +4 tahun).</li>
-              <li>Pada baris anggota di tabel, klik ikon medali berwarna hijau toska (<strong>Lihat KTA</strong>).</li>
-              <li>Periksa pratinjau kartu resmi HIMKI, lalu klik <strong>Download PDF KTA</strong> untuk mengunduh file PDF Landscape resolusi tinggi siap cetak.</li>
-            </Steps>
-          ),
-        },
-        {
-          q: 'Menggunakan Privacy Mode saat Presentasi / Share Screen',
-          a: (
-            <Bullets>
-              <li>Klik tombol ikon mata <strong>Privacy Mode</strong> di Topbar kanan atas sebelum membagikan layar saat rapat.</li>
-              <li>Email perusahaan dan nomor telepon PIC akan otomatis disensor sebagian (contoh: <code>0812-XXXX-8899</code>) di tabel maupun modal detail.</li>
-              <li>Status <strong>Privacy Mode</strong>, <strong>Dark Mode</strong>, dan posisi <strong>Sidebar Ciutkan</strong> tersimpan otomatis di browser Anda sehingga tidak ter-reset saat halaman dimuat ulang.</li>
-            </Bullets>
-          ),
-        },
-        {
-          q: 'Mengganti Foto Profil, Nama Lengkap, & Kata Sandi',
-          a: (
-            <Steps>
-              <li>Klik blok nama/avatar Anda di pojok kanan atas Topbar untuk membuka menu profil.</li>
-              <li>Pilih <strong>Profil Saya</strong> untuk mengganti foto profil (otomatis dipotong kotak <code>256×256px</code> dan dikompres &lt; 40 KB) atau mengubah <strong>Nama Lengkap</strong>.</li>
-              <li>Pilih <strong>Pengaturan</strong> untuk mengganti kata sandi baru (minimal 8 karakter).</li>
-              <li>Pilih <strong>Keluar</strong> untuk mengakhiri sesi dengan aman.</li>
-            </Steps>
-          ),
-        },
-      ],
+      items: ktaAppearanceItems,
     },
     {
       id: 'dpd-governance',
-      label: '6. Tata Kelola 18 DPD',
+      label: isAdminDpd ? '6. Tata Kelola DPD Saya' : '6. Tata Kelola 18 DPD',
       icon: Landmark,
-      items: [
-        {
-          q: 'Membaca Health Score DPD (0–100%) & Hak Akses Pengelolaan',
-          a: (
-            <Bullets>
-              <li>
-                Buka menu <strong>Tata Kelola 18 DPD</strong> di sidebar untuk memantau scorecard seluruh 18 DPD secara terpusat.
-              </li>
-              <li>
-                <strong>Hak Akses:</strong> <strong>Superadmin IT</strong> dan <strong>Admin Sekretariat DPP</strong> dapat melihat sekaligus mengedit data seluruh 18 DPD. <strong>Admin DPD</strong> melihat kokpit terisolasi <strong>Tata Kelola DPD Saya</strong> khusus wilayahnya sendiri untuk mengelola profil SK, aset showroom, dan program daerah secara langsung.
-              </li>
-              <li>
-                <strong>Formula Health Score (0–100%):</strong> Dihitung otomatis dari data riil — <strong>40%</strong> rata-rata kelengkapan data anggota DPD tersebut, <strong>30%</strong> kelengkapan profil SK (Ketua DPD, Nomor SK, Masa Bakti, Alamat Sekretariat), dan <strong>30%</strong> keaktifan organisasi (anggota aktif &gt; 0 &amp; memiliki aset showroom atau program daerah).
-              </li>
-            </Bullets>
-          ),
-        },
-        {
-          q: 'Memahami Tracker Masa Bakti SK & Countdown Alert Musda',
-          a: (
-            <Bullets>
-              <li>
-                <strong>Merah (Wajib Musda / Masa Bakti Habis):</strong> Tanggal berakhir masa bakti SK sudah lewat atau tersisa <strong>&lt; 90 hari (H-3 bulan)</strong>.
-              </li>
-              <li>
-                <strong>Kuning (Persiapan Musda):</strong> Sisa masa bakti SK berada pada rentang <strong>90–180 hari (H-6 bulan)</strong>.
-              </li>
-              <li>
-                <strong>Hijau (SK Aktif):</strong> Sisa masa bakti SK masih <strong>&gt; 180 hari</strong>.
-              </li>
-              <li>
-                <strong>Abu-abu (SK Belum Diinput):</strong> Tanggal berakhir masa bakti SK belum diisi oleh pengurus.
-              </li>
-              <li>
-                Klik kartu <strong>Perlu Perhatian Musda</strong> atau nama DPD di banner peringatan untuk langsung membuka detail SK dan memperbarui hasil Musda.
-              </li>
-            </Bullets>
-          ),
-        },
-        {
-          q: 'Mengelola Profil SK, Direktori Aset Showroom & Program Daerah DPD',
-          a: (
-            <Steps>
-              <li>Klik baris/kartu DPD pada tabel scorecard (atau tombol <strong>Kelola</strong>) untuk membuka modal 3 bagian.</li>
-              <li>
-                <strong>1. Profil &amp; SK Kepengurusan:</strong> Isi nama Ketua &amp; Sekretaris DPD, alamat/email/HP sekretariat, Nomor SK DPP, Tanggal SK, dan Tanggal Berakhir Masa Bakti.
-              </li>
-              <li>
-                <strong>2. Aset &amp; Showroom:</strong> Catat aset bersama atau sentra daerah (misal: <em>Furniparc Solo Raya</em>) lengkap dengan lokasi, status kepemilikan/kemitraan, dan keterangan.
-              </li>
-              <li>
-                <strong>3. Program Daerah:</strong> Catat agenda pembinaan lokal DPD (nama kegiatan, periode, jumlah peserta UKM, dan status <code>Terlaksana</code> / <code>Rencana</code>), lalu klik <strong>Simpan Perubahan DPD</strong>.
-              </li>
-            </Steps>
-          ),
-        },
-      ],
+      items: dpdGovItems,
     },
     {
       id: 'helpdesk',
-      label: '7. Helpdesk & Eskalasi',
+      label: '7. Helpdesk & Aspirasi',
       icon: LifeBuoy,
-      items: [
-        {
-          q: 'Alur Eskalasi Berjenjang Helpdesk (Anggota → DPD → DPP Pusat)',
-          a: (
-            <Steps>
-              <li>
-                <strong>Masuk dari Anggota atau Catat Manual:</strong> Anggota dapat mengajukan tiket langsung dari Portal Mandiri (<code>/my-company</code>), atau pengurus DPD/DPP dapat mengklik <strong>+ Catat Aspirasi Anggota</strong> di menu <strong>Helpdesk &amp; Aspirasi</strong> untuk mencatat keluhan yang masuk via WhatsApp/telepon (kode tiket <code>HMK-YYYY-XXXX</code> otomatis terbuat).
-              </li>
-              <li>
-                <strong>Penanganan Tingkat DPD Wilayah:</strong> <strong>Admin DPD</strong> memverifikasi tiket wilayahnya, mengisi <em>Catatan &amp; Tindak Lanjut DPD</em>, lalu mengubah status menjadi <code>Ditangani DPD</code>, <code>Selesai</code>, atau <code>Dieskalasi ke DPP</code> apabila kendala membutuhkan advokasi regulasi tingkat pusat/kementerian.
-              </li>
-              <li>
-                <strong>Advokasi Tingkat DPP Pusat:</strong> <strong>Admin Sekretariat DPP</strong> dan <strong>Superadmin IT</strong> memantau kartu KPI <em>Dieskalasi ke DPP Pusat</em>, meninjau catatan DPD, mengisi <em>Keputusan / Advokasi Resmi DPP Pusat</em>, serta menetapkan status <code>Ditangani DPP</code> hingga <code>Selesai</code>.
-              </li>
-            </Steps>
-          ),
-        },
-        {
-          q: 'Indikator Badge Tiket Aktif & Filter Cepat',
-          a: (
-            <Bullets>
-              <li>
-                Angka badge merah pada menu <strong>Helpdesk &amp; Aspirasi</strong> di sidebar menunjukkan jumlah tiket aktif (belum berstatus <code>Selesai</code>) sesuai cakupan peran Anda.
-              </li>
-              <li>
-                Klik salah satu dari 4 kartu KPI di bagian atas halaman Helpdesk atau gunakan filter <em>Status</em>, <em>Kategori</em>, <em>Prioritas Mendesak</em>, dan pencarian Kode Tiket (<code>HMK-XXXX</code>) / Nama Perusahaan untuk menyaring antrean dengan cepat.
-              </li>
-            </Bullets>
-          ),
-        },
-      ],
+      items: helpdeskItems,
     },
     {
       id: 'youth',
       label: '8. Youth HIMKI',
       icon: Sparkles,
-      items: [
-        {
-          q: 'Memantau KPI, Grafik Sebaran DPD, & Direktori Youth HIMKI',
-          a: (
-            <Bullets>
-              <li>
-                Buka menu <strong>Youth HIMKI</strong> di bawah <em>Data Anggota</em> untuk memantau 4 kartu KPI: <strong>Total Anggota Youth</strong>, <strong>Wilayah DPD Aktif</strong>, <strong>Pengusaha / Owner Muda</strong>, serta <strong>Generasi Penerus &amp; Perintis</strong>.
-              </li>
-              <li>
-                <strong>Pusat (Superadmin IT &amp; Admin DPP):</strong> Dilengkapi <strong>Grafik Batang Horizontal</strong> sebaran anggota Youth per DPD yang dapat diklik untuk langsung menyaring tabel berdasarkan wilayah DPD tertentu.
-              </li>
-              <li>
-                <strong>Admin DPD Wilayah:</strong> Secara otomatis melihat banner ringkasan dan direktori khusus wilayah DPD miliknya.
-              </li>
-              <li>
-                <strong>Kontak Langsung:</strong> Klik tombol WhatsApp (awalan <code>08</code> otomatis dinormalisasi ke <code>wa.me/628...</code>) atau badge Instagram <code>@username</code> pada kolom Kontak untuk komunikasi cepat.
-              </li>
-            </Bullets>
-          ),
-        },
-        {
-          q: 'Menambah, Mengedit, & Import / Export CSV Anggota Youth HIMKI',
-          a: (
-            <Steps>
-              <li>
-                <strong>Input Satuan:</strong> Klik <strong>+ Tambah Anggota Youth</strong> (atau ikon pensil untuk mengedit baris). Isi <em>Nama Lengkap</em> dan <em>DPD Wilayah</em> (terkunci otomatis untuk Admin DPD), lalu lengkapi <em>Perusahaan/Usaha</em>, <em>Kategori Peran</em>, <em>Nomor WhatsApp</em>, <em>Instagram</em>, dan <em>Keterangan/Afiliasi</em>.
-              </li>
-              <li>
-                <strong>Import Massal CSV:</strong> Klik <strong>Import CSV Youth</strong> → <strong>Unduh Template CSV</strong> (kolom: <code>nama_lengkap,dpd,nama_usaha,kategori_peran,no_whatsapp,instagram,keterangan</code>). Unggah file CSV UTF-8 untuk melihat pratinjau validasi sebelum menyimpan ke database.
-              </li>
-              <li>
-                <strong>Export CSV, Export PDF (A4) &amp; Cache Instan:</strong> Klik <strong>Export CSV</strong> untuk olah data di Excel atau <strong>Export PDF</strong> untuk mengunduh direktori resmi A4 lengkap dengan kop DPP HIMKI, header tabel berulang, dan footer penomoran halaman sesuai filter aktif. Data tersimpan di cache sesi browser agar perpindahan halaman instan dan otomatis diperbarui setelah Tambah/Edit/Hapus/Import atau klik <strong>Muat Ulang Data</strong>.
-              </li>
-            </Steps>
-          ),
-        },
-      ],
+      items: youthItems,
     },
   ]
 }
 
 export default function HelpPage() {
   const { profile } = useAuth()
-  const tabs = buildTabs(profile?.role)
+  const isMember = profile?.role === 'member'
+  const tabs = useMemo(
+    () => (isMember ? buildMemberTabs() : buildStaffTabs(profile?.role)),
+    [isMember, profile?.role],
+  )
+
   const [active, setActive] = useState(tabs[0].id)
   const [open, setOpen] = useState<string | null>(`${tabs[0].id}:${tabs[0].items[0].q}`)
+
+  // Pastikan tab aktif tetap valid bila peran/tab berubah
+  useEffect(() => {
+    if (!tabs.some((t) => t.id === active)) {
+      setActive(tabs[0].id)
+      setOpen(`${tabs[0].id}:${tabs[0].items[0].q}`)
+    }
+  }, [tabs, active])
 
   const tab = tabs.find((t) => t.id === active) ?? tabs[0]
   const currentRoleLabel = profile ? ROLE_LABELS[profile.role] : ''
 
-  const isMember = profile?.role === 'member'
+  const subtitle = isMember
+    ? 'Panduan singkat melengkapi profil perusahaan 18 butir, memantau status iuran, dan mengunduh KTA Digital resmi HIMKI.'
+    : profile?.role === 'admin_dpd'
+      ? `Panduan penggunaan Portal Keanggotaan HIMKI khusus untuk Admin DPD Wilayah${profile.dpd?.name ? ` (${profile.dpd.name})` : ''}.`
+      : profile?.role === 'admin_pusat'
+        ? 'Panduan penggunaan Portal Keanggotaan HIMKI untuk operasional Admin Sekretariat DPP.'
+        : 'Panduan operasional lengkap Portal Keanggotaan HIMKI untuk pengelolaan nasional, 18 DPD, dan administrasi sistem.'
 
   return (
     <div className="max-w-4xl space-y-5">
       <PageHeader
         title={isMember ? 'Panduan Anggota HIMKI' : 'Petunjuk Penggunaan'}
-        subtitle={
-          isMember
-            ? 'Panduan singkat melengkapi profil perusahaan 18 butir, memantau status iuran, dan mengunduh KTA Digital resmi HIMKI.'
-            : 'Panduan operasional lengkap CMS Database Anggota HIMKI untuk Superadmin IT, Admin Sekretariat DPP, dan Admin 18 DPD.'
-        }
+        subtitle={subtitle}
       />
 
-      {/* Sorotan Peran Aktif User */}
+      {/* Info Peran Aktif */}
       {profile && !isMember && (
-        <div className="card flex flex-wrap items-center justify-between gap-3 border-[#0D6E62]/30 bg-teal-50/60 px-4 py-3 text-xs dark:border-[#2DD4BF]/30 dark:bg-teal-500/10">
-          <div className="flex items-center gap-2.5 text-[#08473F] dark:text-[#2DD4BF]">
-            <Sparkles className="h-4 w-4 shrink-0 text-[#D4A338]" />
+        <div
+          className="card flex flex-wrap items-center justify-between gap-3 border px-4 py-3 text-xs"
+          style={{
+            borderColor: 'var(--accent-ring)',
+            backgroundColor: 'var(--accent-soft)',
+          }}
+        >
+          <div className="flex items-center gap-2.5 text-slate-800 dark:text-slate-100">
+            <Sparkles className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
             <span>
-              Anda login sebagai <strong>{currentRoleLabel}</strong>
-              {profile.role === 'admin_dpd' && profile.dpd?.name ? ` (${profile.dpd.name})` : ''}. Panduan bertanda{' '}
-              <span className="rounded-full bg-[#D4A338] px-2 py-0.5 text-[10px] font-bold text-[#08473F]">
-                Sesuai Peran Anda
-              </span>{' '}
-              relevan langsung dengan hak akses Anda.
+              Anda masuk sebagai <strong>{currentRoleLabel}</strong>
+              {profile.role === 'admin_dpd' && profile.dpd?.name ? ` (${profile.dpd.name})` : ''}.
+              Seluruh panduan di bawah ini sudah disesuaikan khusus dengan hak akses Anda.
             </span>
           </div>
         </div>
@@ -627,7 +824,7 @@ export default function HelpPage() {
               }}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                 on
-                  ? 'bg-[#0D6E62] text-white shadow-sm dark:bg-[#D4A338] dark:text-[#08473F]'
+                  ? 'tab-accent-active shadow-sm'
                   : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-300 dark:hover:bg-[#1F3834]'
               }`}
             >
@@ -643,9 +840,6 @@ export default function HelpPage() {
         {tab.items.map((item) => {
           const key = `${tab.id}:${item.q}`
           const isOpen = open === key
-          const matchesUserRole = Boolean(
-            profile && item.roles && item.roles.includes(profile.role),
-          )
           return (
             <div key={key} className="card overflow-hidden">
               <button
@@ -654,20 +848,7 @@ export default function HelpPage() {
                 aria-expanded={isOpen}
                 className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left text-sm font-semibold hover:bg-slate-50 dark:hover:bg-[#1F3834]/50"
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span>{item.q}</span>
-                  {item.roleBadge && (
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        matchesUserRole
-                          ? 'bg-[#D4A338] text-[#08473F]'
-                          : 'bg-slate-100 text-slate-600 dark:bg-[#0D1917] dark:text-slate-400'
-                      }`}
-                    >
-                      {matchesUserRole ? `Sesuai Peran Anda · ${item.roleBadge}` : item.roleBadge}
-                    </span>
-                  )}
-                </div>
+                <span>{item.q}</span>
                 <ChevronDown
                   className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
                 />

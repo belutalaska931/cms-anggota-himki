@@ -7,7 +7,6 @@ import {
   Inbox,
   LifeBuoy,
   Plus,
-  RefreshCw,
   Search,
   ShieldAlert,
 } from 'lucide-react'
@@ -30,7 +29,6 @@ export default function HelpdeskPage() {
     tiketList,
     tiketSchemaPending,
     tiketLoading,
-    tiketRefreshing,
     tiketHasData,
     ensureFresh,
     ensureTiketFresh,
@@ -126,15 +124,6 @@ export default function HelpdeskPage() {
           }
         />
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void invalidateTiket()}
-            disabled={showSkeleton || tiketRefreshing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834]"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${tiketRefreshing ? 'animate-spin text-gold' : ''}`} />
-            Muat Ulang Data
-          </button>
           <button
             type="button"
             onClick={() => setCreateOpen(true)}

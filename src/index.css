@@ -2,6 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --accent-primary: #064E3B;
+  --accent-hover: #043D2E;
+  --accent-on-primary: #FFFFFF;
+  --accent-soft: #ECFDF5;
+  --accent-ring: rgba(6, 78, 59, 0.26);
+  --accent-brand: #064E3B;
+  --accent-sidebar-from: #085A45;
+  --accent-sidebar-to: #064E3B;
+  --accent-nav-active-bg: #D4A338;
+  --accent-nav-active-text: #08473F;
+}
+
+.dark {
+  --accent-primary: #D4A338;
+  --accent-hover: #E3BC5A;
+  --accent-on-primary: #08473F;
+  --accent-soft: rgba(45, 212, 191, 0.14);
+  --accent-ring: rgba(45, 212, 191, 0.28);
+  --accent-sidebar-from: #0A2925;
+  --accent-sidebar-to: #071C19;
+}
+
 @layer base {
   body {
     @apply bg-[#F7F8F6] text-slate-800 antialiased dark:bg-[#0D1917] dark:text-slate-100;
@@ -10,10 +33,30 @@
 
 @layer components {
   .input-base {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-[#0D6E62] focus:ring-2 focus:ring-[#0D6E62]/25 dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-100 dark:focus:border-[#2DD4BF] dark:focus:ring-[#2DD4BF]/25;
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition dark:border-[#1F3834] dark:bg-[#0D1917] dark:text-slate-100;
+  }
+  .input-base:focus {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--accent-ring);
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-[#0D6E62] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#095249] focus:outline-none focus:ring-2 focus:ring-[#0D6E62]/40 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#D4A338] dark:text-[#08473F] dark:hover:bg-[#E3BC5A] dark:focus:ring-[#D4A338]/50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold shadow-sm transition focus:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+    background-color: var(--accent-primary);
+    color: var(--accent-on-primary);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+  }
+  .btn-primary:focus-visible {
+    box-shadow: 0 0 0 3px var(--accent-ring);
+  }
+  .badge-accent {
+    background-color: var(--accent-soft);
+    color: var(--accent-primary);
+  }
+  .tab-accent-active {
+    background-color: var(--accent-primary);
+    color: var(--accent-on-primary);
   }
   .card {
     @apply rounded-xl border border-slate-200/90 bg-white shadow-sm dark:border-[#1F3834] dark:bg-[#132421];

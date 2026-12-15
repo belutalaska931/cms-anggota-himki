@@ -5,7 +5,6 @@ import {
   Check,
   KeyRound,
   Loader2,
-  RefreshCw,
   RotateCcw,
   Search,
   Shield,
@@ -51,7 +50,6 @@ export default function AdminDpdPage() {
   const [drafts, setDrafts] = useState<Record<string, DraftAssignment>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState<string>('')
   const [addOpen, setAddOpen] = useState(false)
@@ -59,9 +57,8 @@ export default function AdminDpdPage() {
   const [resetting, setResetting] = useState(false)
 
   const loadData = useCallback(
-    async (isManual = false) => {
-      if (isManual) setRefreshing(true)
-      else setLoading(true)
+    async (silent = false) => {
+      if (!silent) setLoading(true)
       try {
         const [profRes, dpdRes] = await Promise.all([
           fetchProfiles(),
@@ -84,7 +81,6 @@ export default function AdminDpdPage() {
         toast.error(`Gagal memuat data admin: ${e instanceof Error ? e.message : 'Terjadi kesalahan'}`)
       } finally {
         setLoading(false)
-        setRefreshing(false)
       }
     },
     [toast],
@@ -227,15 +223,6 @@ export default function AdminDpdPage() {
           <button type="button" onClick={() => setAddOpen(true)} className="btn-primary">
             <UserPlus className="h-4 w-4" /> Tambah User
           </button>
-          <button
-            type="button"
-            onClick={() => void loadData(true)}
-          disabled={loading || refreshing}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-gold' : ''}`} />
-          Muat Ulang
-        </button>
         </div>
       </div>
 
@@ -573,7 +560,7 @@ export default function AdminDpdPage() {
                 lalu tambahkan baris dengan <code className="font-mono">id</code> = User UID, isi <code className="font-mono">full_name</code>, <code className="font-mono">role</code> (<code className="font-mono">admin_dpd</code> / <code className="font-mono">admin_pusat</code> / <code className="font-mono">superadmin_dpp</code>), dan <code className="font-mono">dpd_id</code> (kosongkan untuk <code className="font-mono">admin_pusat</code> &amp; <code className="font-mono">superadmin_dpp</code>).
               </li>
               <li>
-                Klik tombol <strong>Muat Ulang</strong> di halaman ini untuk memverifikasi atau mengubah penugasan DPD kapan saja. Pengurus baru dapat mengganti password sementaranya melalui menu <strong>Pengaturan Akun</strong>.
+                Muat ulang halaman browser (<code>F5</code>) untuk memverifikasi atau mengubah penugasan DPD kapan saja. Pengurus baru dapat mengganti password sementaranya melalui menu <strong>Pengaturan Akun</strong>.
               </li>
             </ol>
           </div>

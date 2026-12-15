@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Building2, ChevronDown, Eye, EyeOff, LogOut, Menu, Moon, Settings, Sun, SunMoon, User } from 'lucide-react'
+import { Building2, ChevronDown, Eye, EyeOff, LogOut, Menu, Palette, Settings, User } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { useTheme } from '../context/ThemeContext'
 import { useUI } from '../context/UIContext'
 import { ROLE_LABELS } from '../types'
 
 export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { profile, signOut } = useAuth()
-  const { themeMode, isDark, cycleThemeMode } = useTheme()
   const { privacy, togglePrivacy } = useUI()
   const navigate = useNavigate()
 
@@ -85,37 +83,6 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={cycleThemeMode}
-          title={
-            themeMode === 'auto'
-              ? `Mode Tema: Otomatis (${isDark ? 'Gelap 18:00–05:59' : 'Terang 06:00–17:59'}) — klik untuk Gelap`
-              : themeMode === 'dark'
-                ? 'Mode Tema: Gelap — klik untuk Terang'
-                : 'Mode Tema: Terang — klik untuk Otomatis'
-          }
-          aria-label={`Ubah tema (saat ini: ${themeMode === 'auto' ? 'Auto' : themeMode === 'dark' ? 'Gelap' : 'Terang'})`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-[#1F3834] dark:bg-[#0D1917]/80 dark:text-slate-200 dark:hover:bg-[#1F3834]"
-        >
-          {themeMode === 'auto' ? (
-            <>
-              <SunMoon className="h-4 w-4 text-[#0D6E62] dark:text-[#D4A338]" />
-              <span className="hidden sm:inline">Auto</span>
-            </>
-          ) : themeMode === 'dark' ? (
-            <>
-              <Moon className="h-4 w-4 text-[#D4A338]" />
-              <span className="hidden sm:inline">Gelap</span>
-            </>
-          ) : (
-            <>
-              <Sun className="h-4 w-4 text-amber-500" />
-              <span className="hidden sm:inline">Terang</span>
-            </>
-          )}
-        </button>
-
         {/* User Profile Dropdown */}
         <div ref={dropdownRef} className="relative ml-2 border-l border-slate-200 pl-3 dark:border-[#1F3834]">
           <button
@@ -140,7 +107,13 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
                 className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-[#0D6E62]/20 dark:ring-[#2DD4BF]/30"
               />
             ) : (
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0D6E62] text-sm font-bold text-white dark:bg-[#D4A338] dark:text-[#08473F]">
+              <div
+                style={{
+                  backgroundColor: 'var(--accent-primary)',
+                  color: 'var(--accent-on-primary)',
+                }}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold"
+              >
                 {profile?.full_name?.charAt(0).toUpperCase() ?? '?'}
               </div>
             )}
@@ -189,8 +162,21 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
                   >
-                    <User className="h-4 w-4 text-[#0D6E62] dark:text-[#2DD4BF]" />
+                    <User className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
                     Profil Saya
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      navigate('/profil?tab=tampilan')
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
+                  >
+                    <Palette className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
+                    Tampilan &amp; Tema
                   </button>
 
                   <button
@@ -202,7 +188,7 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1F3834]"
                   >
-                    <Settings className="h-4 w-4 text-[#0D6E62] dark:text-[#2DD4BF]" />
+                    <Settings className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
                     Pengaturan
                   </button>
                 </>

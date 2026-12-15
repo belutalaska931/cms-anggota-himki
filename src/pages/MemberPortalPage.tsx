@@ -59,7 +59,6 @@ export default function MemberPortalPage() {
   const [member, setMember] = useState<Anggota | null>(null)
   const [dpdName, setDpdName] = useState<string>('')
   const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   // Pratinjau & Unduh KTA Digital
@@ -69,10 +68,9 @@ export default function MemberPortalPage() {
   const [downloadingKta, setDownloadingKta] = useState(false)
 
   const loadMyCompany = useCallback(
-    async (isManual = false) => {
+    async (silent = false) => {
       if (!user) return
-      if (isManual) setRefreshing(true)
-      else setLoading(true)
+      if (!silent) setLoading(true)
       setLoadError(null)
 
       try {
@@ -112,7 +110,6 @@ export default function MemberPortalPage() {
         setLoadError(err instanceof Error ? err.message : 'Gagal memuat data perusahaan.')
       } finally {
         setLoading(false)
-        setRefreshing(false)
       }
     },
     [user, profile?.dpd?.name],
@@ -222,21 +219,10 @@ export default function MemberPortalPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader
-          title="Profil Perusahaan & KTA Saya"
-          subtitle="Kelola kelengkapan data perusahaan Anda (18 butir resmi HIMKI), unduh KTA Digital terverifikasi QR, atau ajukan advokasi Helpdesk."
-        />
-        <button
-          type="button"
-          onClick={() => void loadMyCompany(true)}
-          disabled={refreshing}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834]"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-gold' : ''}`} />
-          Muat Ulang Data
-        </button>
-      </div>
+      <PageHeader
+        title="Profil Perusahaan & KTA Saya"
+        subtitle="Kelola kelengkapan data perusahaan Anda (18 butir resmi HIMKI), unduh KTA Digital terverifikasi QR, atau ajukan advokasi Helpdesk."
+      />
 
       {/* Tab Portal Anggota: Profil & KTA vs Layanan Advokasi & Helpdesk HIMKI */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-[#1F3834]">
