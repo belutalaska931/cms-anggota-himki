@@ -115,43 +115,52 @@ function formatContactCell(y: YouthMember): string {
 
 interface LoadedLogo {
   dataUrl: string
-  naturalWidth: number
-  naturalHeight: number
+  width: number
+  height: number
 }
 
-async function loadLogoWithDimensions(): Promise<LoadedLogo | null> {
+/**
+ * Muat /logo-himki.png dan render ulang via <canvas> resolusi tinggi (8-bit PNG standar)
+ * dengan padding aman 4% serta mempertahankan rasio aspek asli (naturalWidth / naturalHeight).
+ * Ini mencegah bug stride 4-bit indexed PNG di jsPDF yang dapat menggeser/memotong tepi teks "HIMKI".
+ */
+async function loadLogoCanvasDataUrl(): Promise<LoadedLogo | null> {
   try {
-    const res = await fetch('/logo-himki.png')
-    if (!res.ok) return null
-    const blob = await res.blob()
-    const dataUrl = await new Promise<string | null>((resolve) => {
-      const reader = new FileReader()
-      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null)
-      reader.onerror = () => resolve(null)
-      reader.readAsDataURL(blob)
+    const img = await new Promise<HTMLImageElement | null>((resolve) => {
+      const el = new Image()
+      el.crossOrigin = 'anonymous'
+      el.onload = () => {
+        if (el.naturalWidth > 0 && el.naturalHeight > 0) resolve(el)
+        else resolve(null)
+      }
+      el.onerror = () => resolve(null)
+      el.src = '/logo-himki.png'
     })
-    if (!dataUrl) return null
+    if (!img) return null
 
-    const dims = await new Promise<{ naturalWidth: number; naturalHeight: number } | null>(
-      (resolve) => {
-        const img = new Image()
-        img.onload = () => {
-          if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-            resolve({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight })
-          } else {
-            resolve(null)
-          }
-        }
-        img.onerror = () => resolve(null)
-        img.src = dataUrl
-      },
-    )
-    if (!dims) return null
+    // Render resolusi tinggi (tinggi konten 320px, lebar proporsional naturalWidth / naturalHeight)
+    const contentH = 320
+    const contentW = Math.max(1, Math.round(contentH * (img.naturalWidth / img.naturalHeight)))
+    const pad = Math.round(Math.max(contentW, contentH) * 0.04)
+
+    const canvas = document.createElement('canvas')
+    canvas.width = contentW + pad * 2
+    canvas.height = contentH + pad * 2
+
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+
+    // Latar putih bersih agar tidak ada artefak alpha/transparency di viewer PDF
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(img, pad, pad, contentW, contentH)
 
     return {
-      dataUrl,
-      naturalWidth: dims.naturalWidth,
-      naturalHeight: dims.naturalHeight,
+      dataUrl: canvas.toDataURL('image/png'),
+      width: canvas.width,
+      height: canvas.height,
     }
   } catch {
     return null
@@ -163,7 +172,7 @@ export async function exportYouthToPdf({
   dpdName,
   scopeDpdName,
 }: ExportYouthPdfOptions): Promise<string> {
-  const [{ jsPDF }, loadedLogo] = await Promise.all([import('jspdf'), loadLogoWithDimensions()])
+  const [{ jsPDF }, loadedLogo] = await Promise.all([import('jspdf'), loadLogoCanvasDataUrl()])
 
   // Multi-level alphabetical sort:
   // 1) Nama DPD Wilayah (A -> Z), baris tanpa DPD diletakkan di akhir
@@ -207,14 +216,12 @@ export async function exportYouthToPdf({
   doc.rect(MARGIN_X + TABLE_W * 0.72, cursorY, TABLE_W * 0.28, 1.8, 'F')
   cursorY += 5.0
 
-  // Hitung dimensi proporsional logo berdasarkan rasio asli (naturalWidth / naturalHeight)
-  const logoTargetH = 14
-  const logoTargetW = loadedLogo
-    ? logoTargetH * (loadedLogo.naturalWidth / loadedLogo.naturalHeight)
-    : 0
-  const logoGap = loadedLogo ? 4.5 : 0
-  const textStartX = MARGIN_X + logoTargetW + logoGap
-  const headerTextMaxW = TABLE_W - logoTargetW - logoGap
+  // Hitung dimensi proporsional logo dari rasio asli kanvas (canvas.width / canvas.height)
+  const drawHeight = 14.5
+  const drawWidth = loadedLogo ? drawHeight * (loadedLogo.width / loadedLogo.height) : 0
+  const logoGap = loadedLogo ? 4 : 0
+  const textStartX = MARGIN_X + drawWidth + logoGap
+  const headerTextMaxW = TABLE_W - drawWidth - logoGap
 
   // Hitung metrik blok teks header agar logo dapat disejajarkan tepat di tengah vertikal
   doc.setFont('helvetica', 'bold')
@@ -234,25 +241,16 @@ export async function exportYouthToPdf({
   const titleOffsetY = orgBlockH + 5.2
   const subtitleOffsetY = titleOffsetY + 5.0
   const textBlockH = subtitleOffsetY + (subtitleLines.length - 1) * subLineStep + 1.2
-  const headerContentH = Math.max(textBlockH, loadedLogo ? logoTargetH : 0)
+  const headerContentH = Math.max(textBlockH, loadedLogo ? drawHeight : 0)
 
   const headerTopY = cursorY
   const textTopOffset = (headerContentH - textBlockH) / 2
 
   // Gambar logo HIMKI proporsional & sejajar tengah vertikal
   if (loadedLogo) {
-    const logoY = headerTopY + (headerContentH - logoTargetH) / 2
+    const logoY = headerTopY + (headerContentH - drawHeight) / 2
     try {
-      doc.addImage(
-        loadedLogo.dataUrl,
-        'PNG',
-        MARGIN_X,
-        logoY,
-        logoTargetW,
-        logoTargetH,
-        undefined,
-        'FAST',
-      )
+      doc.addImage(loadedLogo.dataUrl, 'PNG', MARGIN_X, logoY, drawWidth, drawHeight)
     } catch {
       /* Abaikan jika format logo tidak didukung */
     }
