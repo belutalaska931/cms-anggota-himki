@@ -23,6 +23,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useDataCache } from '../../context/DataCacheContext'
 import { useToast } from '../../context/ToastContext'
 import { logAuditActivity } from '../../utils/auditLogger'
+import { sanitizeUserError, verifyActiveSessionRole } from '../../utils/security'
 
 export default function BackupRestorePanel() {
   const { user, profile } = useAuth()
@@ -47,6 +48,11 @@ export default function BackupRestorePanel() {
     setExporting(true)
     setLastExportInfo(null)
     try {
+      const authCheck = await verifyActiveSessionRole(['superadmin_dpp'])
+      if (!authCheck.ok) {
+        toast.error(authCheck.message)
+        return
+      }
       const res = await exportFullBackupJson({
         email: user?.email,
         full_name: profile?.full_name,
@@ -70,7 +76,7 @@ export default function BackupRestorePanel() {
       })
       toast.success(info)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal membuat file backup.')
+      toast.error(sanitizeUserError(err, 'Gagal membuat file backup.'))
     } finally {
       setExporting(false)
     }
@@ -108,6 +114,11 @@ export default function BackupRestorePanel() {
     setProgress(null)
     setRestoreDoneMsg(null)
     try {
+      const authCheck = await verifyActiveSessionRole(['superadmin_dpp'])
+      if (!authCheck.ok) {
+        toast.error(authCheck.message)
+        return
+      }
       const summary = await restoreFullBackup(preview.payload, (p) => setProgress(p))
       await Promise.all([invalidateAndRefetch(), invalidateTiket(), invalidateYouth()])
       const msg = `Pemulihan selesai: ${summary.totalRestored.toLocaleString('id-ID')} baris berhasil disinkronkan (DPD: ${summary.restored.dpd}, Anggota: ${summary.restored.anggota}, Youth: ${summary.restored.youth_members}, Tiket: ${summary.restored.tiket_aspirasi}).`
@@ -125,7 +136,7 @@ export default function BackupRestorePanel() {
       })
       toast.success(msg)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal memulihkan data backup.')
+      toast.error(sanitizeUserError(err, 'Gagal memulihkan data backup.'))
     } finally {
       setRestoring(false)
       setProgress(null)

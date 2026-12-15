@@ -28,6 +28,8 @@ import { supabase } from '../lib/supabase'
 import { exportYouthToCsv } from '../lib/youthCsv'
 import { exportYouthToPdf } from '../lib/exportYouthPdf'
 import { logAuditActivity } from '../utils/auditLogger'
+import { sanitizeUserError, verifyActiveSessionRole } from '../utils/security'
+import { STAFF_ROLES } from '../types'
 import { useAuth } from '../context/AuthContext'
 import { useDataCache } from '../context/DataCacheContext'
 import { useUI } from '../context/UIContext'
@@ -302,11 +304,16 @@ export default function YouthPage() {
     if (!toDelete) return
     setDeleting(true)
     try {
+      const authCheck = await verifyActiveSessionRole(STAFF_ROLES)
+      if (!authCheck.ok) {
+        toast.error(authCheck.message)
+        return
+      }
       let q = supabase.from('youth_members').delete().eq('id', toDelete.id)
       if (lockedDpd) q = q.eq('dpd_id', lockedDpd)
       const { error } = await q
       if (error) {
-        toast.error(`Gagal menghapus: ${error.message}`)
+        toast.error(`Gagal menghapus: ${sanitizeUserError(error, 'Tidak dapat menghapus data Youth HIMKI.')}`)
       } else {
         toast.success(`"${toDelete.nama_lengkap}" berhasil dihapus dari direktori Youth HIMKI.`)
         void logAuditActivity({

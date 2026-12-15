@@ -5,6 +5,7 @@ import Modal from '../Modal'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../context/ToastContext'
 import { logAuditActivity } from '../../utils/auditLogger'
+import { sanitizeUserError, verifyActiveSessionRole } from '../../utils/security'
 import type { Dpd, UserRole } from '../../types'
 
 /** Ambil pesan error dari respons Edge Function (body JSON { error }), fallback ke message bawaan. */
@@ -49,6 +50,8 @@ export default function AddUserModal({ dpds, onClose, onCreated }: Props) {
 
     setBusy(true)
     try {
+      const authCheck = await verifyActiveSessionRole(['superadmin_dpp'])
+      if (!authCheck.ok) throw new Error(authCheck.message)
       const { data, error } = await supabase.functions.invoke('create-admin-user', {
         body: {
           email: email.trim(),
@@ -76,7 +79,7 @@ export default function AddUserModal({ dpds, onClose, onCreated }: Props) {
       })
       onCreated()
     } catch (err) {
-      toast.error(`Gagal membuat user: ${err instanceof Error ? err.message : 'Terjadi kesalahan'}`)
+      toast.error(`Gagal membuat user: ${sanitizeUserError(err)}`)
       setBusy(false)
     }
   }

@@ -8,6 +8,7 @@ import { downloadImportTemplateCsv, validateImportCsv } from '../../lib/importAn
 import type { ParsedImportRow } from '../../lib/importAnggota'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
+import { sanitizeUserError, verifyActiveSessionRole } from '../../utils/security'
 import type { Dpd } from '../../types'
 
 const BATCH_SIZE = 100
@@ -172,6 +173,10 @@ export default function ImportCsvModal({ dpds, onClose, onImported }: Props) {
 
     try {
       if (mode === 'replace_dpd') {
+        const authCheck = await verifyActiveSessionRole(['superadmin_dpp'])
+        if (!authCheck.ok) {
+          throw new Error(authCheck.message)
+        }
         // Langkah 1: Hapus seluruh data anggota lama pada DPD terpilih
         setProgressLabel(`Menghapus data lama pada ${targetDpdName}…`)
         const { error: deleteErr } = await supabase
@@ -179,7 +184,9 @@ export default function ImportCsvModal({ dpds, onClose, onImported }: Props) {
           .delete()
           .eq('dpd_id', targetDpdId)
         if (deleteErr) {
-          throw new Error(`Gagal menghapus data lama DPD ${targetDpdName}: ${deleteErr.message}`)
+          throw new Error(
+            `Gagal menghapus data lama DPD ${targetDpdName}: ${sanitizeUserError(deleteErr)}`,
+          )
         }
 
         // Langkah 2: Masukkan seluruh data baru yang dipetakan ke targetDpdId
@@ -229,7 +236,7 @@ export default function ImportCsvModal({ dpds, onClose, onImported }: Props) {
       toast.success(summary)
       onImported()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Terjadi kesalahan saat mengimpor data.')
+      toast.error(sanitizeUserError(err, 'Terjadi kesalahan saat mengimpor data.'))
       setImporting(false)
     }
   }

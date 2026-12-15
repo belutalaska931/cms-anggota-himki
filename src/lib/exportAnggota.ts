@@ -11,12 +11,12 @@ export interface WixAnggotaRecord {
   logo: string
 }
 
-const FORMULA_TRIGGER_RE = /^[=@\t\r]/
-const PURE_NUMERIC_RE = /^-?\d+(?:\.\d+)?$/
+// Proteksi penuh CSV Formula Injection (OWASP): awalan =, +, -, @, \t, \r (termasuk setelah spasi awal)
+const FORMULA_TRIGGER_RE = /^[\t\r ]*[=+\-@]|^[\t\r]/
 
-function escapeCsvCell(value: string | null | undefined): string {
+export function escapeCsvCell(value: string | null | undefined): string {
   const raw = (value ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-  const str = !PURE_NUMERIC_RE.test(raw) && FORMULA_TRIGGER_RE.test(raw) ? `'${raw}` : raw
+  const str = FORMULA_TRIGGER_RE.test(raw) ? `'${raw}` : raw
   if (/[",\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`
   }

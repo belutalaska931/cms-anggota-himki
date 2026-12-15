@@ -39,6 +39,7 @@ import { formatCompanyName } from '../lib/formatCompany'
 import { maskEmail, maskPhone } from '../lib/mask'
 import { calculateMemberCompleteness } from '../utils/completeness'
 import { logAuditActivity } from '../utils/auditLogger'
+import { sanitizeUserError, verifyActiveSessionRole } from '../utils/security'
 import { useAuth } from '../context/AuthContext'
 import { useDataCache } from '../context/DataCacheContext'
 import { useUI } from '../context/UIContext'
@@ -367,10 +368,17 @@ export default function MembersPage() {
     }
     if (!toDelete) return
     setDeleting(true)
+    const authCheck = await verifyActiveSessionRole(['superadmin_dpp'])
+    if (!authCheck.ok) {
+      toast.error(authCheck.message)
+      setDeleting(false)
+      setToDelete(null)
+      return
+    }
     await cleanupFilesByIds([toDelete.id])
     const { error } = await supabase.from('anggota').delete().eq('id', toDelete.id)
     if (error) {
-      toast.error(`Gagal menghapus: ${error.message}`)
+      toast.error(`Gagal menghapus: ${sanitizeUserError(error, 'Tidak dapat menghapus data anggota.')}`)
     } else {
       const deletedName = formatCompanyName(toDelete.nama_perusahaan, toDelete.badan_usaha)
       toast.success(`${deletedName} berhasil dihapus.`)
@@ -400,10 +408,17 @@ export default function MembersPage() {
     const ids = Array.from(selectedIds)
     if (ids.length === 0) return
     setBulkBusy(true)
+    const authCheck = await verifyActiveSessionRole(['superadmin_dpp'])
+    if (!authCheck.ok) {
+      toast.error(authCheck.message)
+      setBulkBusy(false)
+      setBulkDeleteConfirm(false)
+      return
+    }
     await cleanupFilesByIds(ids)
     const { error } = await supabase.from('anggota').delete().in('id', ids)
     if (error) {
-      toast.error(`Gagal menghapus massal: ${error.message}`)
+      toast.error(`Gagal menghapus massal: ${sanitizeUserError(error, 'Tidak dapat menghapus anggota terpilih.')}`)
     } else {
       toast.success(`${ids.length} anggota terpilih berhasil dihapus.`)
       void logAuditActivity({

@@ -22,6 +22,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { logAuditActivity } from '../utils/auditLogger'
+import { sanitizeUserError, verifyActiveSessionRole } from '../utils/security'
 import type { Dpd, Profile, UserRole } from '../types'
 
 interface DraftAssignment {
@@ -146,6 +147,11 @@ export default function AdminDpdPage() {
     }
     setSavingId(p.id)
     try {
+      const authCheck = await verifyActiveSessionRole(['superadmin_dpp'])
+      if (!authCheck.ok) {
+        toast.error(authCheck.message)
+        return
+      }
       const nextDpdId = draft.role === 'admin_dpd' ? draft.dpd_id : null
       const { error } = await supabase
         .from('profiles')
@@ -188,7 +194,7 @@ export default function AdminDpdPage() {
       })
       toast.success(`Penugasan akun "${p.full_name}" berhasil diperbarui.`)
     } catch (e) {
-      toast.error(`Gagal menyimpan perubahan: ${e instanceof Error ? e.message : 'Terjadi kesalahan'}`)
+      toast.error(`Gagal menyimpan perubahan: ${sanitizeUserError(e)}`)
     } finally {
       setSavingId(null)
     }
@@ -197,12 +203,19 @@ export default function AdminDpdPage() {
   const handleResetPassword = async () => {
     if (!resetTarget?.email) return
     setResetting(true)
+    const authCheck = await verifyActiveSessionRole(['superadmin_dpp'])
+    if (!authCheck.ok) {
+      setResetting(false)
+      toast.error(authCheck.message)
+      setResetTarget(null)
+      return
+    }
     const { error } = await supabase.auth.resetPasswordForEmail(resetTarget.email, {
       redirectTo: `${window.location.origin}/pengaturan`,
     })
     setResetting(false)
     if (error) {
-      toast.error(`Gagal mengirim reset password: ${error.message}`)
+      toast.error(`Gagal mengirim reset password: ${sanitizeUserError(error)}`)
       return
     }
     toast.success(`Email reset password telah dikirim ke ${resetTarget.email}.`)

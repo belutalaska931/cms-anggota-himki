@@ -229,7 +229,7 @@ export function validateImportCsv(
     for (let c = 0; c < colKeys.length; c++) {
       const k = colKeys[c]
       if (k) {
-        const cleaned = (cells[c] ?? '').replace(/^'(?=[=@\t\r])/, '').trim()
+        const cleaned = (cells[c] ?? '').replace(/^'(?=[=+\-@\t\r])/, '').trim()
         raw[k] = cleaned
       }
     }
