@@ -10,6 +10,7 @@ import { STAFF_ROLES } from './types'
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const MembersPage = lazy(() => import('./pages/MembersPage'))
+const YouthPage = lazy(() => import('./pages/YouthPage'))
 const DpdGovernancePage = lazy(() => import('./pages/DpdGovernancePage'))
 const HelpdeskPage = lazy(() => import('./pages/HelpdeskPage'))
 const AdminDpdPage = lazy(() => import('./pages/AdminDpdPage'))
@@ -120,6 +121,14 @@ export default function App() {
                 element={
                   <Suspense fallback={<PageFallback />}>
                     <MembersPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/youth"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <YouthPage />
                   </Suspense>
                 }
               />

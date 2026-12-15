@@ -528,6 +528,48 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
         },
       ],
     },
+    {
+      id: 'youth',
+      label: '8. Youth HIMKI',
+      icon: Sparkles,
+      items: [
+        {
+          q: 'Memantau KPI, Grafik Sebaran DPD, & Direktori Youth HIMKI',
+          a: (
+            <Bullets>
+              <li>
+                Buka menu <strong>Youth HIMKI</strong> di bawah <em>Data Anggota</em> untuk memantau 4 kartu KPI: <strong>Total Anggota Youth</strong>, <strong>Wilayah DPD Aktif</strong>, <strong>Pengusaha / Owner Muda</strong>, serta <strong>Generasi Penerus &amp; Perintis</strong>.
+              </li>
+              <li>
+                <strong>Pusat (Superadmin IT &amp; Admin DPP):</strong> Dilengkapi <strong>Grafik Batang Horizontal</strong> sebaran anggota Youth per DPD yang dapat diklik untuk langsung menyaring tabel berdasarkan wilayah DPD tertentu.
+              </li>
+              <li>
+                <strong>Admin DPD Wilayah:</strong> Secara otomatis melihat banner ringkasan dan direktori khusus wilayah DPD miliknya.
+              </li>
+              <li>
+                <strong>Kontak Langsung:</strong> Klik tombol WhatsApp (awalan <code>08</code> otomatis dinormalisasi ke <code>wa.me/628...</code>) atau badge Instagram <code>@username</code> pada kolom Kontak untuk komunikasi cepat.
+              </li>
+            </Bullets>
+          ),
+        },
+        {
+          q: 'Menambah, Mengedit, & Import / Export CSV Anggota Youth HIMKI',
+          a: (
+            <Steps>
+              <li>
+                <strong>Input Satuan:</strong> Klik <strong>+ Tambah Anggota Youth</strong> (atau ikon pensil untuk mengedit baris). Isi <em>Nama Lengkap</em> dan <em>DPD Wilayah</em> (terkunci otomatis untuk Admin DPD), lalu lengkapi <em>Perusahaan/Usaha</em>, <em>Kategori Peran</em>, <em>Nomor WhatsApp</em>, <em>Instagram</em>, dan <em>Keterangan/Afiliasi</em>.
+              </li>
+              <li>
+                <strong>Import Massal CSV:</strong> Klik <strong>Import CSV Youth</strong> → <strong>Unduh Template CSV</strong> (kolom: <code>nama_lengkap,dpd,nama_usaha,kategori_peran,no_whatsapp,instagram,keterangan</code>). Unggah file CSV UTF-8 untuk melihat pratinjau validasi sebelum menyimpan ke database.
+              </li>
+              <li>
+                <strong>Export CSV &amp; Cache Instan:</strong> Klik <strong>Export CSV</strong> untuk mengunduh daftar Youth sesuai filter aktif. Data tersimpan di cache sesi browser agar perpindahan halaman instan dan otomatis diperbarui setelah Tambah/Edit/Hapus/Import atau klik <strong>Muat Ulang Data</strong>.
+              </li>
+            </Steps>
+          ),
+        },
+      ],
+    },
   ]
 }
 

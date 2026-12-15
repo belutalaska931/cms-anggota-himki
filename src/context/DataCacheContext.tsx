@@ -6,10 +6,18 @@ import { useToast } from './ToastContext'
 import type { DpdGovernance } from '../types'
 import type { Anggota } from '../types/anggota'
 import type { TiketAnggotaRef, TiketAspirasi, TiketDpdRef } from '../types/helpdesk'
+import type { YouthMember } from '../types/youth'
 
 const CACHE_PREFIX = 'himki_data_cache_v1:'
 const TIKET_CACHE_PREFIX = 'himki_tiket_cache_v1:'
+const YOUTH_CACHE_PREFIX = 'himki_youth_cache_v1:'
 const CACHE_TTL_MS = 5 * 60 * 1000 // 5 menit
+
+const YOUTH_COL_TIERS = [
+  'id, nama_lengkap, dpd_id, nama_usaha, kategori_peran, no_whatsapp, instagram, keterangan, created_at, updated_at',
+  'id, nama_lengkap, dpd_id, nama_usaha, kategori_peran, no_whatsapp, instagram, keterangan, created_at',
+  'id, nama_lengkap, dpd_id, nama_usaha, kategori_peran, no_whatsapp, instagram, keterangan',
+] as const
 
 // Kolom ringkas & eksplisit (tanpa select('*') dan tanpa kolom berat seperti foto/dokumen/pabrik)
 const DPD_GOV_COLS =
@@ -42,6 +50,12 @@ interface CachedTiketPayload {
   fetchedAt: number
 }
 
+interface CachedYouthPayload {
+  youthList: YouthMember[]
+  youthSchemaPending: boolean
+  fetchedAt: number
+}
+
 interface DataCacheContextValue {
   anggotaList: Anggota[]
   dpdList: DpdGovernance[]
@@ -63,6 +77,16 @@ interface DataCacheContextValue {
   ensureTiketFresh: () => void
   invalidateTiket: () => Promise<void>
   upsertCachedTiket: (ticket: TiketAspirasi) => void
+  // Youth HIMKI Cache
+  youthList: YouthMember[]
+  youthSchemaPending: boolean
+  youthLoading: boolean
+  youthRefreshing: boolean
+  youthHasData: boolean
+  ensureYouthFresh: () => void
+  invalidateYouth: () => Promise<void>
+  upsertCachedYouth: (item: YouthMember) => void
+  removeCachedYouth: (id: string) => void
 }
 
 const DataCacheContext = createContext<DataCacheContextValue | undefined>(undefined)
@@ -72,7 +96,12 @@ export function clearAllDataCaches(): void {
     const keysToDelete: string[] = []
     for (let i = 0; i < sessionStorage.length; i++) {
       const k = sessionStorage.key(i)
-      if (k && (k.startsWith(CACHE_PREFIX) || k.startsWith(TIKET_CACHE_PREFIX))) {
+      if (
+        k &&
+        (k.startsWith(CACHE_PREFIX) ||
+          k.startsWith(TIKET_CACHE_PREFIX) ||
+          k.startsWith(YOUTH_CACHE_PREFIX))
+      ) {
         keysToDelete.push(k)
       }
     }
@@ -130,6 +159,30 @@ function readTiketCache(key: string): CachedTiketPayload | null {
 }
 
 function writeTiketCache(key: string, payload: CachedTiketPayload): void {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(payload))
+  } catch {
+    /* Abaikan bila melebihi kuota sessionStorage */
+  }
+}
+
+function readYouthCache(key: string): CachedYouthPayload | null {
+  try {
+    const raw = sessionStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<CachedYouthPayload>
+    if (!Array.isArray(parsed.youthList) || typeof parsed.fetchedAt !== 'number') return null
+    return {
+      youthList: parsed.youthList as YouthMember[],
+      youthSchemaPending: Boolean(parsed.youthSchemaPending),
+      fetchedAt: parsed.fetchedAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+function writeYouthCache(key: string, payload: CachedYouthPayload): void {
   try {
     sessionStorage.setItem(key, JSON.stringify(payload))
   } catch {
@@ -225,6 +278,48 @@ async function fetchTiketList(lockedDpdId: string | null): Promise<{
   }
 }
 
+async function fetchAllYouthList(lockedDpdId: string | null): Promise<{
+  rows: YouthMember[]
+  schemaPending: boolean
+}> {
+  const pageSize = 1000
+  const all: YouthMember[] = []
+  let from = 0
+  let tier = 0
+
+  while (true) {
+    let q = supabase
+      .from('youth_members')
+      .select(YOUTH_COL_TIERS[tier])
+      .order('nama_lengkap')
+      .range(from, from + pageSize - 1)
+    if (lockedDpdId) q = q.eq('dpd_id', lockedDpdId)
+
+    const { data, error } = await q
+    if (error) {
+      const msg = error.message.toLowerCase()
+      if (
+        error.code === '42P01' ||
+        (msg.includes('youth_members') && (msg.includes('does not exist') || msg.includes('relation')))
+      ) {
+        return { rows: [], schemaPending: true }
+      }
+      if (from === 0 && tier < YOUTH_COL_TIERS.length - 1) {
+        tier++
+        continue
+      }
+      throw error
+    }
+
+    const batch = (data ?? []) as unknown as YouthMember[]
+    all.push(...batch)
+    if (batch.length < pageSize) break
+    from += pageSize
+  }
+
+  return { rows: all, schemaPending: false }
+}
+
 export function DataCacheProvider({ children }: { children: ReactNode }) {
   const { user, profile } = useAuth()
   const toast = useToast()
@@ -245,6 +340,11 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
     if (!user || !profile) return null
     return `${TIKET_CACHE_PREFIX}${user.id}:${profile.role}:${profile.dpd_id ?? 'all'}`
   }, [user, profile])
+
+  const youthScopeKey = useMemo(() => {
+    if (!user || !profile || !isStaff) return null
+    return `${YOUTH_CACHE_PREFIX}${user.id}:${profile.role}:${profile.dpd_id ?? 'all'}`
+  }, [user, profile, isStaff])
 
   // State Anggota & DPD
   const [anggotaList, setAnggotaList] = useState<Anggota[]>([])
@@ -278,6 +378,22 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
 
   tiketHasDataRef.current = tiketHasData
   tiketFetchedRef.current = tiketFetchedAt
+
+  // State Youth HIMKI
+  const [youthList, setYouthList] = useState<YouthMember[]>([])
+  const [youthSchemaPending, setYouthSchemaPending] = useState(false)
+  const [youthHasData, setYouthHasData] = useState(false)
+  const [youthLoading, setYouthLoading] = useState(false)
+  const [youthRefreshing, setYouthRefreshing] = useState(false)
+  const [youthFetchedAt, setYouthFetchedAt] = useState<number | null>(null)
+
+  const youthInFlightRef = useRef<Promise<void> | null>(null)
+  const youthActiveScopeRef = useRef<string | null>(null)
+  const youthHasDataRef = useRef(false)
+  const youthFetchedRef = useRef<number | null>(null)
+
+  youthHasDataRef.current = youthHasData
+  youthFetchedRef.current = youthFetchedAt
 
   const runFetch = useCallback(
     async (targetKey: string, silent: boolean) => {
@@ -395,6 +511,61 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
     [isAdminDpd, lockedDpdId, toast],
   )
 
+  const runYouthFetch = useCallback(
+    async (targetKey: string, silent: boolean) => {
+      if (youthInFlightRef.current && youthActiveScopeRef.current === targetKey) {
+        return youthInFlightRef.current
+      }
+
+      if (isAdminDpd && !lockedDpdId) {
+        setYouthList([])
+        setYouthSchemaPending(false)
+        setYouthHasData(true)
+        setYouthLoading(false)
+        setYouthRefreshing(false)
+        setYouthFetchedAt(Date.now())
+        return
+      }
+
+      youthActiveScopeRef.current = targetKey
+      if (silent && youthHasDataRef.current) setYouthRefreshing(true)
+      else setYouthLoading(true)
+
+      const promise = (async () => {
+        try {
+          const res = await fetchAllYouthList(isAdminDpd ? lockedDpdId : null)
+          if (youthActiveScopeRef.current !== targetKey) return
+          const now = Date.now()
+          const payload: CachedYouthPayload = {
+            youthList: res.rows,
+            youthSchemaPending: res.schemaPending,
+            fetchedAt: now,
+          }
+          setYouthList(payload.youthList)
+          setYouthSchemaPending(payload.youthSchemaPending)
+          setYouthHasData(true)
+          setYouthFetchedAt(now)
+          writeYouthCache(targetKey, payload)
+        } catch (err) {
+          if (youthActiveScopeRef.current !== targetKey) return
+          if (!silent || !youthHasDataRef.current) {
+            toast.error(`Gagal memuat data Youth HIMKI: ${err instanceof Error ? err.message : 'Terjadi kesalahan'}`)
+          }
+        } finally {
+          if (youthActiveScopeRef.current === targetKey) {
+            setYouthLoading(false)
+            setYouthRefreshing(false)
+            youthInFlightRef.current = null
+          }
+        }
+      })()
+
+      youthInFlightRef.current = promise
+      return promise
+    },
+    [isAdminDpd, lockedDpdId, toast],
+  )
+
   // Hidrasi instan Anggota & DPD dari sessionStorage
   useEffect(() => {
     if (!scopeKey) {
@@ -466,6 +637,39 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
       void runTiketFetch(tiketScopeKey, false)
     }
   }, [tiketScopeKey, runTiketFetch])
+
+  // Hidrasi instan Youth HIMKI dari sessionStorage (Khusus Pengurus)
+  useEffect(() => {
+    if (!youthScopeKey) {
+      youthActiveScopeRef.current = null
+      youthInFlightRef.current = null
+      setYouthList([])
+      setYouthSchemaPending(false)
+      setYouthHasData(false)
+      setYouthLoading(false)
+      setYouthRefreshing(false)
+      setYouthFetchedAt(null)
+      return
+    }
+
+    const cached = readYouthCache(youthScopeKey)
+    if (cached) {
+      youthActiveScopeRef.current = youthScopeKey
+      setYouthList(cached.youthList)
+      setYouthSchemaPending(cached.youthSchemaPending)
+      setYouthHasData(true)
+      setYouthFetchedAt(cached.fetchedAt)
+      setYouthLoading(false)
+
+      if (Date.now() - cached.fetchedAt > CACHE_TTL_MS) {
+        void runYouthFetch(youthScopeKey, true)
+      }
+    } else {
+      setYouthList([])
+      setYouthHasData(false)
+      setYouthFetchedAt(null)
+    }
+  }, [youthScopeKey, runYouthFetch])
 
   const ensureFresh = useCallback(() => {
     if (!scopeKey) return
@@ -547,6 +751,68 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
     [tiketList],
   )
 
+  const ensureYouthFresh = useCallback(() => {
+    if (!youthScopeKey) return
+    if (!youthHasDataRef.current) {
+      void runYouthFetch(youthScopeKey, false)
+      return
+    }
+    const fetchedAt = youthFetchedRef.current ?? 0
+    if (Date.now() - fetchedAt > CACHE_TTL_MS) {
+      void runYouthFetch(youthScopeKey, true)
+    }
+  }, [youthScopeKey, runYouthFetch])
+
+  const invalidateYouth = useCallback(async () => {
+    if (!youthScopeKey) return
+    try {
+      sessionStorage.removeItem(youthScopeKey)
+    } catch {
+      /* Abaikan */
+    }
+    await runYouthFetch(youthScopeKey, youthHasDataRef.current)
+  }, [youthScopeKey, runYouthFetch])
+
+  const upsertCachedYouth = useCallback(
+    (item: YouthMember) => {
+      setYouthList((prev) => {
+        const exists = prev.some((y) => y.id === item.id)
+        const next = (
+          exists ? prev.map((y) => (y.id === item.id ? item : y)) : [item, ...prev]
+        ).sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap, 'id'))
+        if (youthScopeKey) {
+          writeYouthCache(youthScopeKey, {
+            youthList: next,
+            youthSchemaPending,
+            fetchedAt: Date.now(),
+          })
+        }
+        return next
+      })
+      setYouthHasData(true)
+      setYouthFetchedAt(Date.now())
+    },
+    [youthScopeKey, youthSchemaPending],
+  )
+
+  const removeCachedYouth = useCallback(
+    (id: string) => {
+      setYouthList((prev) => {
+        const next = prev.filter((y) => y.id !== id)
+        if (youthScopeKey) {
+          writeYouthCache(youthScopeKey, {
+            youthList: next,
+            youthSchemaPending,
+            fetchedAt: Date.now(),
+          })
+        }
+        return next
+      })
+      setYouthFetchedAt(Date.now())
+    },
+    [youthScopeKey, youthSchemaPending],
+  )
+
   const value = useMemo<DataCacheContextValue>(
     () => ({
       anggotaList,
@@ -568,6 +834,15 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
       ensureTiketFresh,
       invalidateTiket,
       upsertCachedTiket,
+      youthList,
+      youthSchemaPending,
+      youthLoading,
+      youthRefreshing,
+      youthHasData,
+      ensureYouthFresh,
+      invalidateYouth,
+      upsertCachedYouth,
+      removeCachedYouth,
     }),
     [
       anggotaList,
@@ -589,6 +864,15 @@ export function DataCacheProvider({ children }: { children: ReactNode }) {
       ensureTiketFresh,
       invalidateTiket,
       upsertCachedTiket,
+      youthList,
+      youthSchemaPending,
+      youthLoading,
+      youthRefreshing,
+      youthHasData,
+      ensureYouthFresh,
+      invalidateYouth,
+      upsertCachedYouth,
+      removeCachedYouth,
     ],
   )
 
