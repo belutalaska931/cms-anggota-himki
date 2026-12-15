@@ -75,15 +75,6 @@ function formatWibDateTime(date: Date): string {
   return `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')} WIB`
 }
 
-function formatPrintDateId(date: Date): string {
-  return new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(date)
-}
-
 function formatFileDateStamp(date: Date): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Jakarta',
@@ -122,17 +113,46 @@ function formatContactCell(y: YouthMember): string {
   return parts.length > 0 ? parts.join('\n') : '-'
 }
 
-async function loadLogoDataUrl(): Promise<string | null> {
+interface LoadedLogo {
+  dataUrl: string
+  naturalWidth: number
+  naturalHeight: number
+}
+
+async function loadLogoWithDimensions(): Promise<LoadedLogo | null> {
   try {
     const res = await fetch('/logo-himki.png')
     if (!res.ok) return null
     const blob = await res.blob()
-    return await new Promise<string | null>((resolve) => {
+    const dataUrl = await new Promise<string | null>((resolve) => {
       const reader = new FileReader()
       reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null)
       reader.onerror = () => resolve(null)
       reader.readAsDataURL(blob)
     })
+    if (!dataUrl) return null
+
+    const dims = await new Promise<{ naturalWidth: number; naturalHeight: number } | null>(
+      (resolve) => {
+        const img = new Image()
+        img.onload = () => {
+          if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+            resolve({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight })
+          } else {
+            resolve(null)
+          }
+        }
+        img.onerror = () => resolve(null)
+        img.src = dataUrl
+      },
+    )
+    if (!dims) return null
+
+    return {
+      dataUrl,
+      naturalWidth: dims.naturalWidth,
+      naturalHeight: dims.naturalHeight,
+    }
   } catch {
     return null
   }
@@ -142,10 +162,23 @@ export async function exportYouthToPdf({
   rows,
   dpdName,
   scopeDpdName,
-  activeKategori,
-  activeSearch,
 }: ExportYouthPdfOptions): Promise<string> {
-  const [{ jsPDF }, logoDataUrl] = await Promise.all([import('jspdf'), loadLogoDataUrl()])
+  const [{ jsPDF }, loadedLogo] = await Promise.all([import('jspdf'), loadLogoWithDimensions()])
+
+  // Multi-level alphabetical sort:
+  // 1) Nama DPD Wilayah (A -> Z), baris tanpa DPD diletakkan di akhir
+  // 2) Nama Lengkap Anggota (A -> Z) di dalam DPD yang sama
+  const sortedRows = [...rows].sort((a, b) => {
+    const rawDpdA = dpdName(a.dpd_id).trim()
+    const rawDpdB = dpdName(b.dpd_id).trim()
+    const dpdKeyA = !rawDpdA || rawDpdA === '-' ? '\uffff' : rawDpdA
+    const dpdKeyB = !rawDpdB || rawDpdB === '-' ? '\uffff' : rawDpdB
+    const dpdCmp = dpdKeyA.localeCompare(dpdKeyB, 'id', { sensitivity: 'base' })
+    if (dpdCmp !== 0) return dpdCmp
+    return (a.nama_lengkap ?? '').trim().localeCompare((b.nama_lengkap ?? '').trim(), 'id', {
+      sensitivity: 'base',
+    })
+  })
 
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -156,17 +189,11 @@ export async function exportYouthToPdf({
 
   const now = new Date()
   const exportTimestamp = formatWibDateTime(now)
-  const printDateLabel = formatPrintDateId(now)
-  const distinctDpdCount = new Set(rows.map((r) => r.dpd_id).filter(Boolean)).size
 
-  // Bangun sub-judul dinamis
+  // Sub-judul cakupan wilayah saja (tanpa jumlah total & tanpa baris Tanggal Cetak)
   const scopeText = scopeDpdName
     ? `Cakupan: ${sanitizePdfText(scopeDpdName)}`
-    : `Cakupan: Seluruh Wilayah Nasional (${distinctDpdCount} DPD)`
-
-  const metaParts = [scopeText, `Total: ${rows.length.toLocaleString('id-ID')} Anggota`]
-  if (activeKategori) metaParts.push(`Kategori: ${sanitizePdfText(activeKategori)}`)
-  if (activeSearch?.trim()) metaParts.push(`Pencarian: "${sanitizePdfText(activeSearch.trim())}"`)
+    : 'Cakupan: Seluruh Wilayah Nasional'
 
   // =========================================================================
   // 1. HEADER RESMI HALAMAN PERTAMA
@@ -178,16 +205,54 @@ export async function exportYouthToPdf({
   doc.rect(MARGIN_X, cursorY, TABLE_W * 0.72, 1.8, 'F')
   doc.setFillColor(...COLOR_GOLD)
   doc.rect(MARGIN_X + TABLE_W * 0.72, cursorY, TABLE_W * 0.28, 1.8, 'F')
-  cursorY += 5.5
+  cursorY += 5.0
 
-  const hasLogo = Boolean(logoDataUrl)
-  const logoSize = 15
-  const textStartX = hasLogo ? MARGIN_X + logoSize + 4 : MARGIN_X
-  const headerTextMaxW = hasLogo ? TABLE_W - logoSize - 4 : TABLE_W
+  // Hitung dimensi proporsional logo berdasarkan rasio asli (naturalWidth / naturalHeight)
+  const logoTargetH = 14
+  const logoTargetW = loadedLogo
+    ? logoTargetH * (loadedLogo.naturalWidth / loadedLogo.naturalHeight)
+    : 0
+  const logoGap = loadedLogo ? 4.5 : 0
+  const textStartX = MARGIN_X + logoTargetW + logoGap
+  const headerTextMaxW = TABLE_W - logoTargetW - logoGap
 
-  if (logoDataUrl) {
+  // Hitung metrik blok teks header agar logo dapat disejajarkan tepat di tengah vertikal
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8.4)
+  const orgLines = doc.splitTextToSize(
+    'HIMPUNAN INDUSTRI MEBEL DAN KERAJINAN INDONESIA',
+    headerTextMaxW,
+  ) as string[]
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8.4)
+  const subtitleLines = doc.splitTextToSize(scopeText, headerTextMaxW) as string[]
+
+  const orgLineStep = 3.6
+  const subLineStep = 3.8
+  const orgBlockH = 3.0 + (orgLines.length - 1) * orgLineStep
+  const titleOffsetY = orgBlockH + 5.2
+  const subtitleOffsetY = titleOffsetY + 5.0
+  const textBlockH = subtitleOffsetY + (subtitleLines.length - 1) * subLineStep + 1.2
+  const headerContentH = Math.max(textBlockH, loadedLogo ? logoTargetH : 0)
+
+  const headerTopY = cursorY
+  const textTopOffset = (headerContentH - textBlockH) / 2
+
+  // Gambar logo HIMKI proporsional & sejajar tengah vertikal
+  if (loadedLogo) {
+    const logoY = headerTopY + (headerContentH - logoTargetH) / 2
     try {
-      doc.addImage(logoDataUrl, 'PNG', MARGIN_X, cursorY - 0.5, logoSize, logoSize)
+      doc.addImage(
+        loadedLogo.dataUrl,
+        'PNG',
+        MARGIN_X,
+        logoY,
+        logoTargetW,
+        logoTargetH,
+        undefined,
+        'FAST',
+      )
     } catch {
       /* Abaikan jika format logo tidak didukung */
     }
@@ -195,35 +260,23 @@ export async function exportYouthToPdf({
 
   // Nama Organisasi
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(8.2)
+  doc.setFontSize(8.4)
   doc.setTextColor(...COLOR_TEAL_ACCENT)
-  const orgLines = doc.splitTextToSize(
-    'DEWAN PENGURUS PUSAT — HIMPUNAN INDUSTRI MEBEL DAN KERAJINAN INDONESIA (DPP HIMKI)',
-    headerTextMaxW,
-  ) as string[]
-  doc.text(orgLines, textStartX, cursorY + 2.8)
-  let headerY = cursorY + 2.8 + (orgLines.length - 1) * 3.6 + 5.2
+  doc.text(orgLines, textStartX, headerTopY + textTopOffset + 3.0)
 
   // Judul Dokumen
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(14.5)
   doc.setTextColor(...COLOR_HEADER_GREEN)
-  doc.text('DIREKTORI ANGGOTA YOUTH HIMKI', textStartX, headerY)
-  headerY += 5
+  doc.text('DIREKTORI ANGGOTA YOUTH HIMKI', textStartX, headerTopY + textTopOffset + titleOffsetY)
 
-  // Sub-judul Dinamis & Tanggal Cetak
+  // Sub-judul Cakupan Wilayah
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8.2)
+  doc.setFontSize(8.4)
   doc.setTextColor(...COLOR_TEXT_MUTED)
-  const subtitleLines = doc.splitTextToSize(metaParts.join('  •  '), headerTextMaxW) as string[]
-  doc.text(subtitleLines, textStartX, headerY)
-  headerY += subtitleLines.length * 3.8
+  doc.text(subtitleLines, textStartX, headerTopY + textTopOffset + subtitleOffsetY)
 
-  doc.setFontSize(7.6)
-  doc.text(`Tanggal Cetak: ${printDateLabel} (${exportTimestamp})`, textStartX, headerY)
-  headerY += 3.5
-
-  cursorY = Math.max(headerY, cursorY + logoSize + 2)
+  cursorY = headerTopY + headerContentH + 3.0
 
   // Garis pemisah header resmi (Hijau + Emas)
   doc.setDrawColor(...COLOR_HEADER_GREEN)
@@ -272,8 +325,8 @@ export async function exportYouthToPdf({
   // =========================================================================
   // 3. RENDER BARIS TABEL VECTOR + ZEBRA STRIPING + PAGE BREAK BERSIH
   // =========================================================================
-  for (let i = 0; i < rows.length; i++) {
-    const item = rows[i]
+  for (let i = 0; i < sortedRows.length; i++) {
+    const item = sortedRows[i]
     const kategoriLabel = sanitizePdfText(item.kategori_peran) || normalizeYouthKategori(item.kategori_peran)
     const usahaLabel = sanitizePdfText(item.nama_usaha) || '-'
     const dpdLabel = sanitizePdfText(dpdName(item.dpd_id)) || '-'
