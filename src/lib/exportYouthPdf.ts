@@ -1,0 +1,415 @@
+import { normalizeInstagramHandle, normalizeYouthKategori } from '../types/youth'
+import type { YouthMember } from '../types/youth'
+
+export interface ExportYouthPdfOptions {
+  rows: YouthMember[]
+  dpdName: (id: string | null) => string
+  scopeDpdName?: string | null
+  activeKategori?: string | null
+  activeSearch?: string | null
+}
+
+interface ColumnDef {
+  header: string
+  width: number
+  align?: 'left' | 'center'
+}
+
+// A4 Portrait: 210mm x 297mm, margin kiri & kanan 12mm => lebar tabel 186mm
+const PAGE_W = 210
+const PAGE_H = 297
+const MARGIN_X = 12
+const TABLE_W = PAGE_W - MARGIN_X * 2 // 186mm
+const TOP_MARGIN_CONT = 14
+const FOOTER_RESERVE = 18
+const CONTENT_BOTTOM_Y = PAGE_H - FOOTER_RESERVE
+
+const COLUMNS: readonly ColumnDef[] = [
+  { header: 'No', width: 9, align: 'center' },
+  { header: 'Nama Lengkap', width: 30 },
+  { header: 'Perusahaan / Usaha', width: 29 },
+  { header: 'DPD Wilayah', width: 24 },
+  { header: 'Kategori Peran', width: 27 },
+  { header: 'Kontak (WA / IG)', width: 31 },
+  { header: 'Keterangan / Afiliasi', width: 36 },
+]
+
+// Palet warna resmi HIMKI
+const COLOR_HEADER_GREEN: [number, number, number] = [6, 78, 59] // #064E3B
+const COLOR_TEAL_ACCENT: [number, number, number] = [13, 110, 98] // #0D6E62
+const COLOR_GOLD: [number, number, number] = [212, 163, 56] // #D4A338
+const COLOR_TEXT_DARK: [number, number, number] = [15, 23, 42] // #0F172A
+const COLOR_TEXT_MUTED: [number, number, number] = [71, 85, 105] // #475569
+const COLOR_ZEBRA: [number, number, number] = [244, 248, 246] // #F4F8F6
+const COLOR_BORDER: [number, number, number] = [226, 232, 240] // #E2E8F0
+
+/**
+ * Bersihkan teks dari karakter di luar WinAnsi/Latin-1 (seperti emoji)
+ * agar font standar Helvetica jsPDF tidak menghasilkan karakter rusak.
+ */
+function sanitizePdfText(raw: string | null | undefined): string {
+  if (!raw) return ''
+  return raw
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2022/g, '-')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, '')
+    .trim()
+}
+
+function formatWibDateTime(date: Date): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date)
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
+  return `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')} WIB`
+}
+
+function formatPrintDateId(date: Date): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date)
+}
+
+function formatFileDateStamp(date: Date): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date)
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+function sanitizeFilenameSegment(label: string): string {
+  const cleaned = label
+    .trim()
+    .replace(/[^a-zA-Z0-9\s-]+/g, '')
+    .replace(/[\s-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  return cleaned || 'Nasional'
+}
+
+function formatContactCell(y: YouthMember): string {
+  const parts: string[] = []
+  const wa = sanitizePdfText(y.no_whatsapp)
+  if (wa && wa !== '-') {
+    parts.push(`WA: ${wa}`)
+  }
+  const igHandle = normalizeInstagramHandle(y.instagram)
+  if (igHandle) {
+    parts.push(`IG: @${igHandle}`)
+  } else {
+    const rawIg = sanitizePdfText(y.instagram)
+    if (rawIg && rawIg !== '-') {
+      parts.push(`IG: ${rawIg}`)
+    }
+  }
+  return parts.length > 0 ? parts.join('\n') : '-'
+}
+
+async function loadLogoDataUrl(): Promise<string | null> {
+  try {
+    const res = await fetch('/logo-himki.png')
+    if (!res.ok) return null
+    const blob = await res.blob()
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader()
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null)
+      reader.onerror = () => resolve(null)
+      reader.readAsDataURL(blob)
+    })
+  } catch {
+    return null
+  }
+}
+
+export async function exportYouthToPdf({
+  rows,
+  dpdName,
+  scopeDpdName,
+  activeKategori,
+  activeSearch,
+}: ExportYouthPdfOptions): Promise<string> {
+  const [{ jsPDF }, logoDataUrl] = await Promise.all([import('jspdf'), loadLogoDataUrl()])
+
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+    compress: true,
+  })
+
+  const now = new Date()
+  const exportTimestamp = formatWibDateTime(now)
+  const printDateLabel = formatPrintDateId(now)
+  const distinctDpdCount = new Set(rows.map((r) => r.dpd_id).filter(Boolean)).size
+
+  // Bangun sub-judul dinamis
+  const scopeText = scopeDpdName
+    ? `Cakupan: ${sanitizePdfText(scopeDpdName)}`
+    : `Cakupan: Seluruh Wilayah Nasional (${distinctDpdCount} DPD)`
+
+  const metaParts = [scopeText, `Total: ${rows.length.toLocaleString('id-ID')} Anggota`]
+  if (activeKategori) metaParts.push(`Kategori: ${sanitizePdfText(activeKategori)}`)
+  if (activeSearch?.trim()) metaParts.push(`Pencarian: "${sanitizePdfText(activeSearch.trim())}"`)
+
+  // =========================================================================
+  // 1. HEADER RESMI HALAMAN PERTAMA
+  // =========================================================================
+  let cursorY = 12
+
+  // Strip aksen atas tipis (Hijau Tua HIMKI + Emas)
+  doc.setFillColor(...COLOR_HEADER_GREEN)
+  doc.rect(MARGIN_X, cursorY, TABLE_W * 0.72, 1.8, 'F')
+  doc.setFillColor(...COLOR_GOLD)
+  doc.rect(MARGIN_X + TABLE_W * 0.72, cursorY, TABLE_W * 0.28, 1.8, 'F')
+  cursorY += 5.5
+
+  const hasLogo = Boolean(logoDataUrl)
+  const logoSize = 15
+  const textStartX = hasLogo ? MARGIN_X + logoSize + 4 : MARGIN_X
+  const headerTextMaxW = hasLogo ? TABLE_W - logoSize - 4 : TABLE_W
+
+  if (logoDataUrl) {
+    try {
+      doc.addImage(logoDataUrl, 'PNG', MARGIN_X, cursorY - 0.5, logoSize, logoSize)
+    } catch {
+      /* Abaikan jika format logo tidak didukung */
+    }
+  }
+
+  // Nama Organisasi
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8.2)
+  doc.setTextColor(...COLOR_TEAL_ACCENT)
+  const orgLines = doc.splitTextToSize(
+    'DEWAN PENGURUS PUSAT — HIMPUNAN INDUSTRI MEBEL DAN KERAJINAN INDONESIA (DPP HIMKI)',
+    headerTextMaxW,
+  ) as string[]
+  doc.text(orgLines, textStartX, cursorY + 2.8)
+  let headerY = cursorY + 2.8 + (orgLines.length - 1) * 3.6 + 5.2
+
+  // Judul Dokumen
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(14.5)
+  doc.setTextColor(...COLOR_HEADER_GREEN)
+  doc.text('DIREKTORI ANGGOTA YOUTH HIMKI', textStartX, headerY)
+  headerY += 5
+
+  // Sub-judul Dinamis & Tanggal Cetak
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8.2)
+  doc.setTextColor(...COLOR_TEXT_MUTED)
+  const subtitleLines = doc.splitTextToSize(metaParts.join('  •  '), headerTextMaxW) as string[]
+  doc.text(subtitleLines, textStartX, headerY)
+  headerY += subtitleLines.length * 3.8
+
+  doc.setFontSize(7.6)
+  doc.text(`Tanggal Cetak: ${printDateLabel} (${exportTimestamp})`, textStartX, headerY)
+  headerY += 3.5
+
+  cursorY = Math.max(headerY, cursorY + logoSize + 2)
+
+  // Garis pemisah header resmi (Hijau + Emas)
+  doc.setDrawColor(...COLOR_HEADER_GREEN)
+  doc.setLineWidth(0.6)
+  doc.line(MARGIN_X, cursorY, MARGIN_X + TABLE_W, cursorY)
+  doc.setDrawColor(...COLOR_GOLD)
+  doc.setLineWidth(0.35)
+  doc.line(MARGIN_X, cursorY + 1.1, MARGIN_X + TABLE_W, cursorY + 1.1)
+  cursorY += 5.2
+
+  // =========================================================================
+  // 2. FUNGSI GAMBAR HEADER TABEL BERULANG
+  // =========================================================================
+  const TABLE_HEADER_H = 8.4
+  const CELL_PAD_X = 1.8
+  const CELL_PAD_Y = 2.0
+  const LINE_HEIGHT = 3.35
+
+  const drawTableHeader = (y: number): number => {
+    doc.setFillColor(...COLOR_HEADER_GREEN)
+    doc.rect(MARGIN_X, y, TABLE_W, TABLE_HEADER_H, 'F')
+
+    // Aksen garis emas tipis di bawah header tabel
+    doc.setFillColor(...COLOR_GOLD)
+    doc.rect(MARGIN_X, y + TABLE_HEADER_H - 0.55, TABLE_W, 0.55, 'F')
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(7.5)
+    doc.setTextColor(255, 255, 255)
+
+    let colX = MARGIN_X
+    for (const col of COLUMNS) {
+      if (col.align === 'center') {
+        doc.text(col.header, colX + col.width / 2, y + 5.2, { align: 'center' })
+      } else {
+        doc.text(col.header, colX + CELL_PAD_X, y + 5.2)
+      }
+      colX += col.width
+    }
+
+    return y + TABLE_HEADER_H
+  }
+
+  cursorY = drawTableHeader(cursorY)
+
+  // =========================================================================
+  // 3. RENDER BARIS TABEL VECTOR + ZEBRA STRIPING + PAGE BREAK BERSIH
+  // =========================================================================
+  for (let i = 0; i < rows.length; i++) {
+    const item = rows[i]
+    const kategoriLabel = sanitizePdfText(item.kategori_peran) || normalizeYouthKategori(item.kategori_peran)
+    const usahaLabel = sanitizePdfText(item.nama_usaha) || '-'
+    const dpdLabel = sanitizePdfText(dpdName(item.dpd_id)) || '-'
+    const ketLabel = sanitizePdfText(item.keterangan) || '-'
+
+    const cellValues = [
+      String(i + 1),
+      sanitizePdfText(item.nama_lengkap) || '-',
+      usahaLabel,
+      dpdLabel,
+      kategoriLabel,
+      formatContactCell(item),
+      ketLabel,
+    ]
+
+    doc.setFontSize(7.3)
+    const wrappedCells: string[][] = cellValues.map((text, colIdx) => {
+      const col = COLUMNS[colIdx]
+      const maxW = Math.max(4, col.width - CELL_PAD_X * 2)
+      doc.setFont('helvetica', colIdx === 1 ? 'bold' : 'normal')
+      const rawLines = text.split('\n')
+      const out: string[] = []
+      for (const part of rawLines) {
+        const split = doc.splitTextToSize(part || ' ', maxW) as string[]
+        out.push(...split)
+      }
+      return out.length > 0 ? out : ['-']
+    })
+
+    const maxLines = Math.max(...wrappedCells.map((lines) => lines.length))
+    // Pastikan baris tidak pernah melebihi ruang tinggi 1 halaman
+    const maxAllowedH = CONTENT_BOTTOM_Y - (TOP_MARGIN_CONT + TABLE_HEADER_H)
+    const rowHeight = Math.min(maxAllowedH, Math.max(6.8, maxLines * LINE_HEIGHT + CELL_PAD_Y * 2))
+
+    // Cek page-break sebelum menggambar baris agar tidak terpotong di tengah baris
+    if (cursorY + rowHeight > CONTENT_BOTTOM_Y) {
+      doc.addPage()
+      // Strip aksen tipis di halaman lanjutan
+      doc.setFillColor(...COLOR_HEADER_GREEN)
+      doc.rect(MARGIN_X, 9.5, TABLE_W * 0.72, 1.0, 'F')
+      doc.setFillColor(...COLOR_GOLD)
+      doc.rect(MARGIN_X + TABLE_W * 0.72, 9.5, TABLE_W * 0.28, 1.0, 'F')
+      cursorY = drawTableHeader(TOP_MARGIN_CONT)
+    }
+
+    // Zebra striping lembut
+    if (i % 2 === 1) {
+      doc.setFillColor(...COLOR_ZEBRA)
+      doc.rect(MARGIN_X, cursorY, TABLE_W, rowHeight, 'F')
+    }
+
+    // Garis border baris & pemisah kolom halus
+    doc.setDrawColor(...COLOR_BORDER)
+    doc.setLineWidth(0.2)
+    doc.rect(MARGIN_X, cursorY, TABLE_W, rowHeight, 'S')
+
+    let colX = MARGIN_X
+    for (let colIdx = 0; colIdx < COLUMNS.length; colIdx++) {
+      const col = COLUMNS[colIdx]
+      if (colIdx > 0) {
+        doc.setDrawColor(...COLOR_BORDER)
+        doc.setLineWidth(0.15)
+        doc.line(colX, cursorY, colX, cursorY + rowHeight)
+      }
+
+      const lines = wrappedCells[colIdx]
+      doc.setFontSize(7.3)
+      if (colIdx === 1) {
+        doc.setFont('helvetica', 'bold')
+        doc.setTextColor(...COLOR_TEXT_DARK)
+      } else if (colIdx === 0 || colIdx === 6) {
+        doc.setFont('helvetica', 'normal')
+        doc.setTextColor(...COLOR_TEXT_MUTED)
+      } else {
+        doc.setFont('helvetica', 'normal')
+        doc.setTextColor(...COLOR_TEXT_DARK)
+      }
+
+      const textY = cursorY + CELL_PAD_Y + 2.4
+      if (col.align === 'center') {
+        doc.text(lines, colX + col.width / 2, textY, {
+          align: 'center',
+          lineHeightFactor: 1.28,
+        })
+      } else {
+        doc.text(lines, colX + CELL_PAD_X, textY, {
+          lineHeightFactor: 1.28,
+        })
+      }
+
+      colX += col.width
+    }
+
+    cursorY += rowHeight
+  }
+
+  // =========================================================================
+  // 4. FOOTER OTOMATIS DI SETIAP HALAMAN (Halaman X dari Y)
+  // =========================================================================
+  const totalPages = doc.getNumberOfPages()
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p)
+    const footerLineY = PAGE_H - 12.5
+    const footerTextY = PAGE_H - 8.2
+
+    // Garis pemisah footer
+    doc.setDrawColor(...COLOR_BORDER)
+    doc.setLineWidth(0.3)
+    doc.line(MARGIN_X, footerLineY, MARGIN_X + TABLE_W, footerLineY)
+    doc.setDrawColor(...COLOR_GOLD)
+    doc.setLineWidth(0.5)
+    doc.line(MARGIN_X, footerLineY, MARGIN_X + 24, footerLineY)
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.2)
+    doc.setTextColor(...COLOR_TEXT_MUTED)
+    doc.text(
+      'Data diekspor secara resmi dari Portal Keanggotaan HIMKI (anggota.himki.id)',
+      MARGIN_X,
+      footerTextY,
+    )
+
+    doc.setFont('helvetica', 'bold')
+    doc.text(
+      `${exportTimestamp}  •  Halaman ${p} dari ${totalPages}`,
+      MARGIN_X + TABLE_W,
+      footerTextY,
+      { align: 'right' },
+    )
+  }
+
+  // =========================================================================
+  // 5. UNDUH FILE PDF DENGAN NAMA DINAMIS
+  // =========================================================================
+  const dpdSegment = scopeDpdName ? sanitizeFilenameSegment(scopeDpdName) : 'Nasional'
+  const filename = `Direktori_Youth_HIMKI_${dpdSegment}_${formatFileDateStamp(now)}.pdf`
+  doc.save(filename)
+  return filename
+}

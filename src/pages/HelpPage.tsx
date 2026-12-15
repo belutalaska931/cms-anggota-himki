@@ -563,7 +563,7 @@ function buildTabs(currentRole?: UserRole): GuideTab[] {
                 <strong>Import Massal CSV:</strong> Klik <strong>Import CSV Youth</strong> → <strong>Unduh Template CSV</strong> (kolom: <code>nama_lengkap,dpd,nama_usaha,kategori_peran,no_whatsapp,instagram,keterangan</code>). Unggah file CSV UTF-8 untuk melihat pratinjau validasi sebelum menyimpan ke database.
               </li>
               <li>
-                <strong>Export CSV &amp; Cache Instan:</strong> Klik <strong>Export CSV</strong> untuk mengunduh daftar Youth sesuai filter aktif. Data tersimpan di cache sesi browser agar perpindahan halaman instan dan otomatis diperbarui setelah Tambah/Edit/Hapus/Import atau klik <strong>Muat Ulang Data</strong>.
+                <strong>Export CSV, Export PDF (A4) &amp; Cache Instan:</strong> Klik <strong>Export CSV</strong> untuk olah data di Excel atau <strong>Export PDF</strong> untuk mengunduh direktori resmi A4 lengkap dengan kop DPP HIMKI, header tabel berulang, dan footer penomoran halaman sesuai filter aktif. Data tersimpan di cache sesi browser agar perpindahan halaman instan dan otomatis diperbarui setelah Tambah/Edit/Hapus/Import atau klik <strong>Muat Ulang Data</strong>.
               </li>
             </Steps>
           ),

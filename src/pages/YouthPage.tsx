@@ -5,7 +5,9 @@ import {
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
+  FileText,
   FilterX,
+  Loader2,
   MapPin,
   Pencil,
   Plus,
@@ -25,6 +27,7 @@ import type { YouthDpdDatum } from '../components/youth/YouthDpdChart'
 import YouthFormModal from '../components/youth/YouthFormModal'
 import { supabase } from '../lib/supabase'
 import { exportYouthToCsv } from '../lib/youthCsv'
+import { exportYouthToPdf } from '../lib/exportYouthPdf'
 import { useAuth } from '../context/AuthContext'
 import { useDataCache } from '../context/DataCacheContext'
 import { useUI } from '../context/UIContext'
@@ -92,6 +95,7 @@ export default function YouthPage() {
   const [importOpen, setImportOpen] = useState(false)
   const [toDelete, setToDelete] = useState<YouthMember | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [exportingPdf, setExportingPdf] = useState(false)
 
   useEffect(() => {
     ensureFresh()
@@ -244,6 +248,38 @@ export default function YouthPage() {
     toast.success(`${filteredYouth.length.toLocaleString('id-ID')} data Youth HIMKI berhasil diekspor ke CSV.`)
   }
 
+  const handleExportPdf = async () => {
+    if (filteredYouth.length === 0) {
+      toast.error('Tidak ada data Youth HIMKI untuk diekspor ke PDF.')
+      return
+    }
+    setExportingPdf(true)
+    try {
+      const scopeDpd = isAdminDpd
+        ? ownDpdName
+        : dpdFilter
+          ? dpdName(dpdFilter)
+          : null
+
+      const filename = await exportYouthToPdf({
+        rows: filteredYouth,
+        dpdName,
+        scopeDpdName: scopeDpd,
+        activeKategori: kategoriFilter || null,
+        activeSearch: search || null,
+      })
+      toast.success(
+        `${filteredYouth.length.toLocaleString('id-ID')} data Youth HIMKI berhasil diekspor ke ${filename}.`,
+      )
+    } catch (err) {
+      toast.error(
+        `Gagal membuat PDF Youth HIMKI: ${err instanceof Error ? err.message : 'Terjadi kesalahan'}`,
+      )
+    } finally {
+      setExportingPdf(false)
+    }
+  }
+
   const handleDelete = async () => {
     if (!toDelete) return
     setDeleting(true)
@@ -310,6 +346,20 @@ export default function YouthPage() {
           >
             <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleExportPdf()}
+            disabled={exportingPdf || total === 0 || (isAdminDpd && !lockedDpd)}
+            title="Ekspor daftar Youth sesuai filter aktif ke dokumen PDF A4 resmi"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834]"
+          >
+            {exportingPdf ? (
+              <Loader2 className="h-4 w-4 animate-spin text-gold" />
+            ) : (
+              <FileText className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+            )}
+            {exportingPdf ? 'Menyiapkan PDF…' : 'Export PDF'}
           </button>
           <button
             type="button"
