@@ -3,6 +3,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -76,11 +77,16 @@ export default function YouthDpdChart({ data, loading, selectedDpdId, onSelectDp
 
   const axisTextColor = dark ? '#e2e8f0' : '#334155'
   const mutedAxisColor = dark ? '#94a3b8' : '#64748b'
+  const valueLabelColor = dark ? '#f8fafc' : '#0f172a'
   const gridColor = dark ? '#1F3834' : '#e2e8f0'
   const cursorFill = dark ? 'rgba(45, 212, 191, 0.08)' : 'rgba(13, 110, 98, 0.06)'
 
   // Tinggi adaptif agar setiap batang horizontal selalu lega dan mudah dibaca
   const chartHeight = Math.max(240, Math.min(540, data.length * 34 + 36))
+
+  // Ruang ekstra di ujung kanan sumbu X agar label angka permanen batang terpanjang tidak terpotong
+  const maxCount = data.reduce((max, item) => Math.max(max, item.count), 0)
+  const xDomainMax = maxCount > 0 ? Math.max(maxCount + 3, Math.ceil(maxCount * 1.18)) : 5
 
   return (
     <div className="card p-5">
@@ -119,12 +125,13 @@ export default function YouthDpdChart({ data, loading, selectedDpdId, onSelectDp
             <BarChart
               data={data}
               layout="vertical"
-              margin={{ top: 4, right: 24, left: 8, bottom: 4 }}
+              margin={{ top: 4, right: 44, left: 8, bottom: 4 }}
             >
               <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={gridColor} />
               <XAxis
                 type="number"
                 allowDecimals={false}
+                domain={[0, xDomainMax]}
                 tick={{ fill: mutedAxisColor, fontSize: 11 }}
                 axisLine={{ stroke: gridColor }}
                 tickLine={false}
@@ -156,6 +163,19 @@ export default function YouthDpdChart({ data, loading, selectedDpdId, onSelectDp
                   const fill = isSelected ? '#D4A338' : dark ? '#2DD4BF' : '#0D6E62'
                   return <Cell key={entry.id} fill={fill} />
                 })}
+                <LabelList
+                  dataKey="count"
+                  position="right"
+                  offset={8}
+                  formatter={(value: unknown) =>
+                    typeof value === 'number' ? value.toLocaleString('id-ID') : String(value ?? '')
+                  }
+                  style={{
+                    fill: valueLabelColor,
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                />
               </Bar>
             </BarChart>
           </ResponsiveContainer>

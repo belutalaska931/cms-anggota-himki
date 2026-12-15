@@ -1,7 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  BarChart3,
   Briefcase,
   Building2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
@@ -14,6 +16,7 @@ import {
   Rocket,
   Search,
   Sparkles,
+  Table2,
   Trash2,
   Upload,
   UsersRound,
@@ -27,6 +30,7 @@ import YouthFormModal from '../components/youth/YouthFormModal'
 import { supabase } from '../lib/supabase'
 import { exportYouthToCsv } from '../lib/youthCsv'
 import { exportYouthToPdf } from '../lib/exportYouthPdf'
+import type { YouthPdfExportMode } from '../lib/exportYouthPdf'
 import { logAuditActivity } from '../utils/auditLogger'
 import { sanitizeUserError, verifyActiveSessionRole } from '../utils/security'
 import { STAFF_ROLES } from '../types'
@@ -97,6 +101,26 @@ export default function YouthPage() {
   const [toDelete, setToDelete] = useState<YouthMember | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [exportingPdf, setExportingPdf] = useState(false)
+  const [pdfMenuOpen, setPdfMenuOpen] = useState(false)
+  const pdfMenuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!pdfMenuOpen) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (pdfMenuRef.current && !pdfMenuRef.current.contains(e.target as Node)) {
+        setPdfMenuOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPdfMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [pdfMenuOpen])
 
   useEffect(() => {
     ensureFresh()
@@ -258,7 +282,8 @@ export default function YouthPage() {
     toast.success(`${filteredYouth.length.toLocaleString('id-ID')} data Youth HIMKI berhasil diekspor ke CSV.`)
   }
 
-  const handleExportPdf = async () => {
+  const handleExportPdf = async (mode: YouthPdfExportMode) => {
+    setPdfMenuOpen(false)
     if (filteredYouth.length === 0) {
       toast.error('Tidak ada data Youth HIMKI untuk diekspor ke PDF.')
       return
@@ -277,12 +302,18 @@ export default function YouthPage() {
         scopeDpdName: scopeDpd,
         activeKategori: kategoriFilter || null,
         activeSearch: search || null,
+        mode,
       })
+      const modeLabel =
+        mode === 'grouped_per_dpd'
+          ? 'Tabel Terpisah per DPD + Bagan Rekapitulasi'
+          : 'Tabel Gabungan Nasional (1 Tabel Utuh)'
       void logAuditActivity({
         module: 'Youth HIMKI',
         action: 'Export PDF Direktori Youth',
         targetLabel: filename,
         details: {
+          format_pdf: modeLabel,
           jumlah_baris: filteredYouth.length,
           cakupan: scopeDpd ?? 'Seluruh Wilayah Nasional',
           kategori_filter: kategoriFilter || 'Semua',
@@ -373,20 +404,83 @@ export default function YouthPage() {
             <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             Export CSV
           </button>
-          <button
-            type="button"
-            onClick={() => void handleExportPdf()}
-            disabled={exportingPdf || total === 0 || (isAdminDpd && !lockedDpd)}
-            title="Ekspor daftar Youth sesuai filter aktif ke dokumen PDF A4 resmi"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834]"
-          >
-            {exportingPdf ? (
-              <Loader2 className="h-4 w-4 animate-spin text-gold" />
-            ) : (
-              <FileText className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+          <div ref={pdfMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setPdfMenuOpen((v) => !v)}
+              disabled={exportingPdf || total === 0 || (isAdminDpd && !lockedDpd)}
+              aria-expanded={pdfMenuOpen}
+              aria-haspopup="menu"
+              title="Pilih format ekspor dokumen PDF A4 resmi Youth HIMKI"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#1F3834] dark:bg-[#132421] dark:text-slate-200 dark:hover:bg-[#1F3834]"
+            >
+              {exportingPdf ? (
+                <Loader2 className="h-4 w-4 animate-spin text-gold" />
+              ) : (
+                <FileText className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+              )}
+              {exportingPdf ? 'Menyiapkan PDF…' : 'Export PDF'}
+              {!exportingPdf && (
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-150 ${
+                    pdfMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              )}
+            </button>
+
+            {pdfMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 z-30 mt-2 w-80 origin-top-right rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-[#1F3834] dark:bg-[#132421]"
+              >
+                <div className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  Pilih Format Export PDF (A4)
+                </div>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportPdf('combined')}
+                  className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition hover:bg-slate-100 dark:hover:bg-white/5"
+                >
+                  <div
+                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                    style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-text)' }}
+                  >
+                    <Table2 className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold text-slate-800 dark:text-white">
+                      Tabel Gabungan Nasional
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                      1 tabel utuh urut DPD (A–Z) lalu Nama (A–Z), nomor berlanjut 1 s/d {fmt(total)}.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportPdf('grouped_per_dpd')}
+                  className="mt-1 flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition hover:bg-slate-100 dark:hover:bg-white/5"
+                >
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                    <BarChart3 className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold text-slate-800 dark:text-white">
+                      Terpisah per DPD + Bagan Rekap
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                      Sub-tabel tiap DPD (nomor mulai dari 1) + bagan batang vektor &amp; tabel rekap nasional di halaman terakhir.
+                    </p>
+                  </div>
+                </button>
+              </div>
             )}
-            {exportingPdf ? 'Menyiapkan PDF…' : 'Export PDF'}
-          </button>
+          </div>
           <button
             type="button"
             onClick={() => setFormFor('new')}
